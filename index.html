@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sekre - Arsip & Agenda Sekretaris</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="login-screen" id="loginScreen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-mark">S</div>
+        <div>
+          <strong>SEKRE</strong>
+          <span>Manajemen Arsip</span>
+        </div>
+      </div>
+      <div class="login-heading">
+        <p class="eyebrow">Sekretariat Umum</p>
+        <h1>Masuk ke Aplikasi</h1>
+        <span>Gunakan akun resmi untuk membuka sistem.</span>
+      </div>
+      <form id="loginForm" class="login-form">
+        <label>
+          Username
+          <input id="loginUsername" type="text" autocomplete="username" placeholder="Masukkan username" required>
+        </label>
+        <label>
+          Password
+          <div class="password-field">
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Masukkan password" required>
+            <button type="button" id="togglePassword" aria-label="Tampilkan password">⌟</button>
+          </div>
+        </label>
+        <p class="login-error" id="loginError" hidden>Username atau password salah.</p>
+        <button type="submit" class="primary-btn login-button">Masuk</button>
+      </form>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div>
+        <strong>SEKRE</strong>
+        <span>Manajemen Arsip</span>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-page="dashboard">
+        <span class="nav-icon">⌂</span><span>Beranda</span>
+      </button>
+      <button class="nav-item" data-page="letters">
+        <span class="nav-icon">▤</span><span>Surat & Dokumen</span>
+      </button>
+      <button class="nav-item" data-page="calendar">
+        <span class="nav-icon">□</span><span>Kalender Agenda</span>
+      </button>
+      <button class="nav-item" data-page="meetings">
+        <span class="nav-icon">✓</span><span>Hasil Rapat</span>
+      </button>
+      <button class="nav-item" data-page="templates">
+        <span class="nav-icon">▧</span><span>Template Surat</span>
+      </button>
+    </nav>
+
+    <div class="profile">
+      <div class="avatar">SDJ</div>
+      <div>
+        <strong>Salwa Dwi Jannah</strong>
+        <span>Sekretaris Umum</span>
+      </div>
+      <button type="button" class="logout-btn" id="logoutButton" title="Keluar">↪</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Sekretariat Umum</p>
+        <h1 id="pageTitle">Beranda</h1>
+      </div>
+      <button class="primary-btn" id="openAddModal">＋ Tambah Dokumen</button>
+    </header>
+
+    <section class="page active" id="dashboardPage">
+      <div class="stats-grid">
+        <article class="stat-card">
+          <div class="stat-icon blue">↓</div>
+          <div><span>Surat Masuk</span><strong id="incomingCount">0</strong></div>
+          <small>Bulan ini</small>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon purple">↑</div>
+          <div><span>Surat Keluar</span><strong id="outgoingCount">0</strong></div>
+          <small>Bulan ini</small>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon orange">□</div>
+          <div><span>Agenda Bulan Ini</span><strong id="agendaCount">0</strong></div>
+          <small>Kegiatan terjadwal</small>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon green">✓</div>
+          <div><span>Hasil Rapat</span><strong id="meetingCount">0</strong></div>
+          <small>Dokumentasi rapat</small>
+        </article>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="letter-dashboard-grid">
+          <article class="panel recent-panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Aktivitas terbaru</p>
+                <h2>Surat Masuk</h2>
+              </div>
+              <button class="text-btn" data-go="letters" data-dashboard-letter="masuk">Lihat semua</button>
+            </div>
+            <div class="document-list split-document-list" id="recentIncoming"></div>
+          </article>
+
+          <article class="panel recent-panel">
+            <div class="panel-header">
+              <div>
+                <p class="eyebrow">Aktivitas terbaru</p>
+                <h2>Surat Keluar</h2>
+              </div>
+              <button class="text-btn" data-go="letters" data-dashboard-letter="keluar">Lihat semua</button>
+            </div>
+            <div class="document-list split-document-list" id="recentOutgoing"></div>
+          </article>
+        </div>
+
+        <article class="panel agenda-panel">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">Agenda terdekat</p>
+              <h2 id="agendaTitle">Agenda</h2>
+            </div>
+          </div>
+          <div class="agenda-list" id="agendaList"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="page" id="lettersPage">
+      <article class="panel">
+        <div class="toolbar">
+          <div class="search-box">
+            <span>⌕</span>
+            <input id="searchInput" type="search" placeholder="Cari nomor atau judul surat...">
+          </div>
+          <div class="letter-tabs" aria-label="Jenis surat">
+            <button class="letter-tab active" type="button" data-letter-type="masuk">Surat Masuk</button>
+            <button class="letter-tab" type="button" data-letter-type="keluar">Surat Keluar</button>
+          </div>
+          <select id="letterCategory" class="filter-select" hidden>
+            <option value="all">Semua surat keluar</option>
+            <option value="pemateri">Undangan Pemateri</option>
+            <option value="umkm">Undangan UMKM</option>
+            <option value="lainnya">Surat Keluar Lainnya</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nomor Surat</th>
+                <th>Dokumen</th>
+                <th>Jenis</th>
+                <th>Tanggal</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="documentTable"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="lettersEmpty" hidden>
+          <div>▤</div>
+          <strong>Belum ada dokumen</strong>
+          <span>Tambahkan surat atau dokumen pertama Anda.</span>
+        </div>
+      </article>
+    </section>
+
+    <section class="page" id="calendarPage">
+      <article class="panel calendar-panel">
+        <div class="calendar-toolbar">
+          <div class="calendar-nav">
+            <button id="prevMonth" aria-label="Bulan sebelumnya">‹</button>
+            <h2 id="calendarMonth"></h2>
+            <button id="nextMonth" aria-label="Bulan berikutnya">›</button>
+          </div>
+          <button class="secondary-btn" id="todayBtn">Hari ini</button>
+        </div>
+        <div class="weekday-row">
+          <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span>
+          <span>Jum</span><span>Sab</span><span>Min</span>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </article>
+    </section>
+
+    <section class="page" id="meetingsPage">
+      <article class="panel">
+        <div class="toolbar">
+          <div class="search-box">
+            <span>⌕</span>
+            <input id="meetingSearch" type="search" placeholder="Cari hasil rapat...">
+          </div>
+        </div>
+        <div class="meeting-list" id="meetingList"></div>
+      </article>
+    </section>
+
+    <section class="page" id="templatesPage">
+      <div class="template-toolbar">
+        <div class="template-tabs" aria-label="Kategori template">
+          <button class="letter-tab active" type="button" data-template-category="all">Semua</button>
+          <button class="letter-tab" type="button" data-template-category="pemateri">Undangan Pemateri</button>
+          <button class="letter-tab" type="button" data-template-category="umkm">Undangan UMKM</button>
+          <button class="letter-tab" type="button" data-template-category="umum">Surat Umum</button>
+        </div>
+      </div>
+      <div class="template-grid" id="templateGrid"></div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">Entri baru</p>
+          <h2 id="modalTitle">Tambah Dokumen atau Agenda</h2>
+        </div>
+        <button class="close-btn" id="closeModal" aria-label="Tutup">×</button>
+      </div>
+      <form id="documentForm">
+        <div class="form-grid">
+          <label>
+            Jenis Dokumen
+            <select id="entryType" required>
+              <option value="masuk">Surat masuk</option>
+              <option value="keluar">Surat keluar</option>
+              <option value="agenda">Agenda / kegiatan</option>
+            </select>
+          </label>
+          <label>
+            Nomor Surat
+            <input id="docNumber" type="text" placeholder="Contoh: 001/UM/2026">
+          </label>
+          <label class="wide">
+            Judul
+            <input id="docTitle" type="text" placeholder="Judul surat atau nama kegiatan" required>
+          </label>
+          <label>
+            Tanggal
+            <input id="docDate" type="date" required>
+          </label>
+          <label id="docTimeLabel">
+            Waktu
+            <input id="docTime" type="time">
+          </label>
+          <label class="wide" id="docLocationLabel">
+            Tempat
+            <input id="docLocation" type="text" placeholder="Contoh: Ruang Rapat Utama">
+          </label>
+          <label>
+            Status
+            <select id="docStatus">
+              <option value="Terkirim">Terkirim</option>
+              <option value="Diproses">Diproses</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Terjadwal">Terjadwal</option>
+              <option value="Hadir">Hadir</option>
+              <option value="Tidak Hadir">Tidak Hadir</option>
+            </select>
+          </label>
+          <label class="wide" id="outgoingCategoryLabel">
+            Kategori Surat Keluar
+            <select id="outgoingCategory">
+              <option value="lainnya">Surat keluar umum</option>
+              <option value="pemateri">Undangan pemateri</option>
+              <option value="umkm">Undangan UMKM</option>
+            </select>
+          </label>
+          <label class="wide" id="attendanceLabel">
+            Nama yang Hadir
+            <input id="docAttendance" type="text" placeholder="Contoh: Ahmad, Budi, Siti">
+          </label>
+          <label class="wide">
+            Pengirim / Instansi
+            <input id="docSender" type="text" placeholder="Nama pengirim atau instansi">
+          </label>
+          <label class="wide" id="fileUploadLabel">
+            Lampiran File
+            <input id="docFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png">
+            <small class="file-hint">PDF, Word, Excel, atau gambar</small>
+          </label>
+          <label class="wide">
+            Keterangan
+            <textarea id="docNote" rows="3" placeholder="Catatan tambahan"></textarea>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="danger-btn" id="deleteAgendaModal" hidden>Hapus Agenda</button>
+          <button type="button" class="secondary-btn" id="cancelModal">Batal</button>
+          <button type="submit" class="primary-btn">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="meetingModalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="meetingModalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">Catatan rapat</p>
+          <h2 id="meetingModalTitle">Tambah Hasil Rapat</h2>
+        </div>
+        <button class="close-btn" id="closeMeetingModal" aria-label="Tutup">×</button>
+      </div>
+      <form id="meetingForm">
+        <div class="form-grid">
+          <label class="wide">
+            Nama Rapat
+            <input id="meetingTitle" type="text" placeholder="Contoh: Rapat Evaluasi Bulanan" required>
+          </label>
+          <label>
+            Tanggal
+            <input id="meetingDate" type="date" required>
+          </label>
+          <label>
+            Lokasi
+            <input id="meetingLocation" type="text" placeholder="Ruang rapat">
+          </label>
+          <label class="wide">
+            Peserta
+            <input id="meetingParticipants" type="text" placeholder="Nama atau divisi peserta">
+          </label>
+          <label class="wide">
+            Pembahasan
+            <textarea id="meetingDiscussion" rows="3" placeholder="Ringkasan pembahasan rapat"></textarea>
+          </label>
+          <label class="wide">
+            Keputusan / Hasil
+            <textarea id="meetingResult" rows="4" placeholder="Keputusan, tindak lanjut, dan penanggung jawab" required></textarea>
+          </label>
+          <label class="wide">
+            Lampiran Notulen
+            <input id="meetingFile" type="file" accept=".pdf,.doc,.docx,.txt">
+            <small class="file-hint">PDF, Word, atau teks</small>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" id="cancelMeetingModal">Batal</button>
+          <button type="submit" class="primary-btn">Simpan Hasil Rapat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

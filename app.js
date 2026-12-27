@@ -1,0 +1,759 @@
+const STORAGE_KEY = "sekre_documents_v1";
+const MEETING_KEY = "sekre_meetings_v1";
+const DB_NAME = "sekre_files";
+const DB_STORE = "attachments";
+const LOGIN_SESSION_KEY = "sekre_logged_in";
+const LOGIN_USERNAME = "sako";
+const LOGIN_PASSWORD = "sako135";
+
+const today = new Date();
+const toDateValue = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const seedDocuments = [
+  { id: 1, type: "masuk", number: "042/UND/III/2026", title: "Undangan Rapat Koordinasi", sender: "Badan Kesekretariatan", date: toDateValue(today), status: "Hadir", attendance: "Aldi, Siti", note: "" },
+  { id: 2, type: "keluar", number: "018/SU/III/2026", title: "Surat Pengiriman Proposal", sender: "Sekretariat Umum", date: toDateValue(new Date(today.getFullYear(), today.getMonth(), Math.max(1, today.getDate() - 1))), status: "Terkirim", note: "" },
+  { id: 3, type: "agenda", number: "-", title: "Rapat Evaluasi Bulanan", sender: "Ruang Rapat Utama", date: toDateValue(new Date(today.getFullYear(), today.getMonth(), Math.min(28, today.getDate() + 3))), time: "09:00", status: "Terjadwal", note: "" },
+  { id: 4, type: "masuk", number: "035/SP/III/2026", title: "Permohonan Kerja Sama", sender: "PT Nusantara Digital", date: toDateValue(new Date(today.getFullYear(), today.getMonth(), Math.max(1, today.getDate() - 5))), status: "Selesai", note: "" }
+];
+
+let documents = loadDocuments();
+let calendarDate = new Date(today.getFullYear(), today.getMonth(), 1);
+let activeLetterType = "masuk";
+let activeLetterCategory = "all";
+let meetings = loadMeetings();
+let editingAgendaId = null;
+let activeTemplateCategory = "all";
+
+const letterTemplates = [
+  {
+    id: "pemateri",
+    category: "pemateri",
+    title: "Undangan Pemateri",
+    description: "Template undangan untuk narasumber atau pemateri kegiatan.",
+    content: `Kepada Yth.\\n[Nama Pemateri]\\nDi [Tempat]\\n\\nDengan hormat, kami mengundang Bapak/Ibu untuk menjadi pemateri pada kegiatan [Nama Kegiatan] yang akan dilaksanakan pada [Tanggal], pukul [Waktu], bertempat di [Tempat].`
+  },
+  {
+    id: "umkm",
+    category: "umkm",
+    title: "Undangan UMKM",
+    description: "Template undangan untuk pelaku UMKM dalam kegiatan organisasi.",
+    content: `Kepada Yth.\\n[Pimpinan/Pelaku UMKM]\\nDi [Tempat]\\n\\nDengan hormat, kami mengundang Bapak/Ibu untuk menghadiri kegiatan [Nama Kegiatan] pada [Tanggal], pukul [Waktu], bertempat di [Tempat].`
+  },
+  {
+    id: "undangan",
+    category: "umum",
+    title: "Surat Undangan Umum",
+    description: "Template undangan resmi untuk rapat atau kegiatan umum.",
+    content: `Kepada Yth.\\n[Nama Pihak]\\nDi [Tempat]\\n\\nDengan hormat, kami mengundang Bapak/Ibu untuk menghadiri [Nama Kegiatan] pada [Tanggal], pukul [Waktu], bertempat di [Tempat].`
+  },
+  {
+    id: "permohonan",
+    category: "umum",
+    title: "Surat Permohonan",
+    description: "Template permohonan izin, dukungan, atau kerja sama.",
+    content: `Kepada Yth.\\n[Nama Instansi/Penerima]\\nDi [Tempat]\\n\\nDengan hormat, bersama surat ini kami mengajukan permohonan [Tujuan Permohonan] terkait [Kegiatan/Urusan]. Besar harapan kami atas tanggapan Bapak/Ibu.`
+  },
+  {
+    id: "pemberitahuan",
+    category: "umum",
+    title: "Surat Pemberitahuan",
+    description: "Template pemberitahuan kegiatan atau perubahan jadwal.",
+    content: `Kepada Yth.\\n[Nama Penerima]\\nDi [Tempat]\\n\\nDengan hormat, melalui surat ini kami memberitahukan bahwa [Isi Pemberitahuan]. Demikian pemberitahuan ini kami sampaikan.`
+  },
+  {
+    id: "tugas",
+    category: "umum",
+    title: "Surat Tugas",
+    description: "Template surat penugasan untuk kegiatan organisasi.",
+    content: `SURAT TUGAS\\n\\nYang bertanda tangan di bawah ini menugaskan:\\nNama: [Nama]\\nJabatan: [Jabatan]\\nUntuk: [Kegiatan/Tugas]\\nPada tanggal: [Tanggal]\\nTempat: [Tempat]`
+  }
+];
+
+function loadMeetings() {
+  try {
+    const saved = localStorage.getItem(MEETING_KEY);
+    return saved ? JSON.parse(saved) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMeetings() {
+  localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
+}
+
+function loadDocuments() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return seedDocuments;
+    const loaded = JSON.parse(saved);
+    return loaded.map((item) => {
+      if (item.type === "masuk" && !["Hadir", "Tidak Hadir"].includes(item.status)) {
+        return { ...item, status: "Hadir" };
+      }
+      if (item.type === "keluar" && !item.category) {
+        return { ...item, category: "lainnya" };
+      }
+      return item;
+    });
+  } catch {
+    return seedDocuments;
+  }
+}
+
+function saveDocuments() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+}
+
+function openFileDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveAttachment(id, file) {
+  if (!file) return;
+  const db = await openFileDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(DB_STORE, "readwrite");
+    transaction.objectStore(DB_STORE).put(file, id);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+  db.close();
+}
+
+async function getAttachment(id) {
+  const db = await openFileDatabase();
+  const file = await new Promise((resolve, reject) => {
+    const transaction = db.transaction(DB_STORE, "readonly");
+    const request = transaction.objectStore(DB_STORE).get(id);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return file;
+}
+
+async function deleteAttachment(id) {
+  const db = await openFileDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(DB_STORE, "readwrite");
+    transaction.objectStore(DB_STORE).delete(id);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+  });
+  db.close();
+}
+
+const formatDate = (value) => new Intl.DateTimeFormat("id-ID", {
+  day: "2-digit", month: "short", year: "numeric"
+}).format(new Date(`${value}T00:00:00`));
+
+function typeLabel(type) {
+  return type === "masuk" ? "Surat Masuk" : type === "keluar" ? "Surat Keluar" : "Agenda";
+}
+
+function outgoingCategoryLabel(category) {
+  return category === "pemateri" ? "Undangan Pemateri" :
+    category === "umkm" ? "Undangan UMKM" : "Surat Keluar Umum";
+}
+
+function statusClass(status) {
+  return status.toLowerCase().replace(" ", "-");
+}
+
+function renderTemplates() {
+  const filtered = letterTemplates.filter((template) =>
+    activeTemplateCategory === "all" || template.category === activeTemplateCategory
+  );
+  document.getElementById("templateGrid").innerHTML = filtered.map((template) => `
+    <article class="template-card">
+      <div class="template-icon">▧</div>
+      <h3>${escapeHtml(template.title)}</h3>
+      <p>${escapeHtml(template.description)}</p>
+      <div class="template-actions">
+        <button type="button" class="secondary-btn" data-copy-template="${template.id}">Salin Teks</button>
+        <button type="button" class="primary-btn" data-download-template="${template.id}">Unduh .doc</button>
+      </div>
+    </article>
+  `).join("");
+}
+
+function getTemplate(id) {
+  return letterTemplates.find((template) => template.id === id);
+}
+
+function navigate(page) {
+  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.page === page));
+  document.querySelectorAll(".page").forEach((section) => section.classList.remove("active"));
+  document.getElementById(`${page}Page`).classList.add("active");
+  document.getElementById("pageTitle").textContent =
+    page === "dashboard" ? "Beranda" :
+    page === "letters" ? "Surat & Dokumen" :
+    page === "calendar" ? "Kalender Agenda" :
+    page === "meetings" ? "Hasil Rapat" : "Template Surat";
+  document.getElementById("openAddModal").textContent =
+    page === "calendar" ? "＋ Tambah Agenda" :
+    page === "meetings" ? "＋ Tambah Hasil Rapat" :
+    page === "templates" ? "Template Surat" : "＋ Tambah Dokumen";
+  document.getElementById("openAddModal").hidden = page === "templates";
+  if (page === "calendar") renderCalendar();
+  if (page === "letters") renderTable();
+  if (page === "meetings") renderMeetings();
+  if (page === "templates") renderTemplates();
+}
+
+function renderDashboard() {
+  const thisMonth = today.getMonth();
+  const thisYear = today.getFullYear();
+  const monthly = documents.filter((item) => {
+    const date = new Date(`${item.date}T00:00:00`);
+    return date.getMonth() === thisMonth && date.getFullYear() === thisYear;
+  });
+
+  document.getElementById("incomingCount").textContent = monthly.filter((item) => item.type === "masuk").length;
+  document.getElementById("outgoingCount").textContent = monthly.filter((item) => item.type === "keluar").length;
+  document.getElementById("agendaCount").textContent = monthly.filter((item) => item.type === "agenda").length;
+  document.getElementById("meetingCount").textContent = meetings.filter((item) => {
+    const date = new Date(`${item.date}T00:00:00`);
+    return date.getMonth() === thisMonth && date.getFullYear() === thisYear;
+  }).length;
+
+  const renderRecentLetters = (type, elementId) => {
+    const sorted = [...documents]
+      .filter((item) => item.type === type)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+      .slice(0, 5);
+    document.getElementById(elementId).innerHTML = sorted.length ? sorted.map((item) => `
+      <div class="document-row">
+        <div class="doc-icon">▤</div>
+        <div class="doc-info">
+          <strong>${escapeHtml(item.title)}</strong>
+          <span>${escapeHtml(item.number || item.sender || typeLabel(item.type))}</span>
+        </div>
+        <span class="status ${statusClass(item.status)}">${escapeHtml(item.status)}</span>
+      </div>
+    `).join("") : `<div class="empty-state"><strong>Belum ada surat</strong><span>Belum ada data pada kategori ini.</span></div>`;
+  };
+  renderRecentLetters("masuk", "recentIncoming");
+  renderRecentLetters("keluar", "recentOutgoing");
+
+  const upcoming = [...documents]
+    .filter((item) => item.date >= toDateValue(today) && item.type === "agenda")
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""))
+    .slice(0, 4);
+  document.getElementById("agendaList").innerHTML = upcoming.length ? upcoming.map((item) => {
+    const date = new Date(`${item.date}T00:00:00`);
+    return `<div class="agenda-item">
+      <div class="agenda-date"><div><small>${new Intl.DateTimeFormat("id-ID", { month: "short" }).format(date)}</small><strong>${date.getDate()}</strong></div></div>
+      <div class="agenda-info"><strong>${escapeHtml(item.title)}</strong><span>${item.time ? `${escapeHtml(item.time)} · ` : ""}${escapeHtml(item.sender || "Belum ada lokasi")}</span></div>
+    </div>`;
+  }).join("") : `<div class="empty-state"><strong>Tidak ada agenda</strong><span>Belum ada kegiatan terjadwal.</span></div>`;
+}
+
+function renderTable() {
+  const query = document.getElementById("searchInput").value.trim().toLowerCase();
+  const categoryFilter = document.getElementById("letterCategory");
+  categoryFilter.hidden = activeLetterType !== "keluar";
+  const filtered = [...documents].filter((item) => item.type === activeLetterType).filter((item) => {
+    if (activeLetterType === "keluar" && activeLetterCategory !== "all") {
+      if ((item.category || "lainnya") !== activeLetterCategory) return false;
+    }
+    const matchesQuery = `${item.title} ${item.number} ${item.sender} ${item.attendance || ""}`.toLowerCase().includes(query);
+    return matchesQuery;
+  }).sort((a, b) => b.date.localeCompare(a.date));
+
+  document.getElementById("documentTable").innerHTML = filtered.map((item) => `
+    <tr>
+      <td><strong>${escapeHtml(item.number || "-")}</strong></td>
+      <td>
+        <strong>${escapeHtml(item.title)}</strong>
+        <small>${escapeHtml(item.sender || "-")}</small>
+        ${item.type === "masuk" ? `<button class="attachment-link" data-attendance="${item.id}" title="Ubah daftar hadir">${item.attendance ? `Hadir: ${escapeHtml(item.attendance)}` : "Tambah daftar hadir"}</button>` : ""}
+        ${item.fileName ? `<button class="attachment-link" data-download="${item.id}" title="Unduh lampiran">▾ ${escapeHtml(item.fileName)}</button>` : ""}
+      </td>
+      <td><span class="type-badge"><i class="type-dot ${item.type}"></i>${item.type === "keluar" ? outgoingCategoryLabel(item.category) : typeLabel(item.type)}</span></td>
+      <td>${formatDate(item.date)}</td>
+      <td>
+        <select class="status-select ${statusClass(item.status)}" data-status="${item.id}" aria-label="Ubah status ${escapeHtml(item.title)}">
+          ${item.type === "masuk" ? `
+            <option value="Hadir" ${item.status === "Hadir" ? "selected" : ""}>Hadir</option>
+            <option value="Tidak Hadir" ${item.status === "Tidak Hadir" ? "selected" : ""}>Tidak Hadir</option>
+          ` : `
+            <option value="Terkirim" ${item.status === "Terkirim" ? "selected" : ""}>Terkirim</option>
+            <option value="Diproses" ${item.status === "Diproses" ? "selected" : ""}>Diproses</option>
+            <option value="Selesai" ${item.status === "Selesai" ? "selected" : ""}>Selesai</option>
+          `}
+        </select>
+      </td>
+      <td><button class="delete-btn" data-delete="${item.id}" title="Hapus">×</button></td>
+    </tr>
+  `).join("");
+  document.getElementById("lettersEmpty").hidden = filtered.length > 0;
+  document.querySelector(".table-wrap").hidden = filtered.length === 0;
+}
+
+function renderCalendar() {
+  const year = calendarDate.getFullYear();
+  const month = calendarDate.getMonth();
+  document.getElementById("calendarMonth").textContent = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(calendarDate);
+
+  const firstDay = new Date(year, month, 1);
+  const mondayOffset = (firstDay.getDay() + 6) % 7;
+  const gridStart = new Date(year, month, 1 - mondayOffset);
+  let html = "";
+  for (let i = 0; i < 42; i++) {
+    const date = new Date(gridStart);
+    date.setDate(gridStart.getDate() + i);
+    const dateValue = toDateValue(date);
+    const isToday = dateValue === toDateValue(today);
+    const isMuted = date.getMonth() !== month;
+    const events = documents.filter((item) => item.date === dateValue).slice(0, 3);
+    html += `<div class="calendar-cell ${isMuted ? "muted" : ""} ${isToday ? "today" : ""}" data-date="${dateValue}">
+      <div class="day-number">${date.getDate()}</div>
+      ${events.map((item) => `<div class="calendar-event ${item.type}" data-agenda-id="${item.type === "agenda" ? item.id : ""}" title="${escapeHtml(item.title)}${item.time ? ` · ${escapeHtml(item.time)}` : ""}${item.sender ? ` · ${escapeHtml(item.sender)}` : ""}">${item.time ? `${escapeHtml(item.time)} ` : ""}${escapeHtml(item.title)}</div>`).join("")}
+    </div>`;
+  }
+  document.getElementById("calendarGrid").innerHTML = html;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+  })[char]);
+}
+
+function openModal(date) {
+  editingAgendaId = null;
+  document.getElementById("documentForm").reset();
+  document.getElementById("docDate").value = date || toDateValue(today);
+  const calendarActive = document.getElementById("calendarPage").classList.contains("active");
+  const lettersActive = document.getElementById("lettersPage").classList.contains("active");
+  const entryType = document.getElementById("entryType");
+
+  entryType.innerHTML = calendarActive
+    ? '<option value="agenda">Agenda / kegiatan</option>'
+    : '<option value="masuk">Surat masuk</option><option value="keluar">Surat keluar</option>';
+  entryType.value = calendarActive ? "agenda" : lettersActive ? activeLetterType : "masuk";
+  entryType.disabled = true;
+
+  const selectedType = entryType.value;
+  document.getElementById("docStatus").value = calendarActive ? "Terjadwal" : selectedType === "masuk" ? "Hadir" : "Diproses";
+  document.getElementById("modalTitle").textContent = calendarActive ? "Tambah Agenda atau Pengingat" : selectedType === "masuk" ? "Tambah Surat Masuk" : "Tambah Surat Keluar";
+  document.getElementById("docNumber").closest("label").style.display = calendarActive ? "none" : "";
+  document.getElementById("docSender").closest("label").style.display = calendarActive ? "none" : "";
+  document.getElementById("docStatus").closest("label").style.display = calendarActive ? "none" : "";
+  document.getElementById("fileUploadLabel").style.display = calendarActive ? "none" : "";
+  document.getElementById("docTimeLabel").style.display = calendarActive ? "" : "none";
+  document.getElementById("docLocationLabel").style.display = calendarActive ? "" : "none";
+  document.getElementById("outgoingCategoryLabel").style.display = !calendarActive && selectedType === "keluar" ? "" : "none";
+  document.getElementById("attendanceLabel").style.display = !calendarActive && selectedType === "masuk" ? "" : "none";
+  document.getElementById("deleteAgendaModal").hidden = true;
+  document.getElementById("modalBackdrop").hidden = false;
+  document.getElementById("docTitle").focus();
+}
+
+function closeModal() {
+  document.getElementById("modalBackdrop").hidden = true;
+  document.getElementById("entryType").disabled = false;
+  editingAgendaId = null;
+}
+
+function openAgendaEditor(id) {
+  const item = documents.find((documentItem) => documentItem.id === id && documentItem.type === "agenda");
+  if (!item) return;
+  editingAgendaId = id;
+  document.getElementById("documentForm").reset();
+  document.getElementById("entryType").innerHTML = '<option value="agenda">Agenda / kegiatan</option>';
+  document.getElementById("entryType").value = "agenda";
+  document.getElementById("entryType").disabled = true;
+  document.getElementById("modalTitle").textContent = "Ubah atau Hapus Agenda";
+  document.getElementById("docTitle").value = item.title;
+  document.getElementById("docDate").value = item.date;
+  document.getElementById("docTime").value = item.time || "";
+  document.getElementById("docLocation").value = item.sender || "";
+  document.getElementById("docNote").value = item.note || "";
+  document.getElementById("docNumber").closest("label").style.display = "none";
+  document.getElementById("docSender").closest("label").style.display = "none";
+  document.getElementById("docStatus").closest("label").style.display = "none";
+  document.getElementById("fileUploadLabel").style.display = "none";
+  document.getElementById("docTimeLabel").style.display = "";
+  document.getElementById("docLocationLabel").style.display = "";
+  document.getElementById("deleteAgendaModal").hidden = false;
+  document.getElementById("modalBackdrop").hidden = false;
+  document.getElementById("docTitle").focus();
+}
+
+function openMeetingModal() {
+  document.getElementById("meetingForm").reset();
+  document.getElementById("meetingDate").value = toDateValue(today);
+  document.getElementById("meetingModalBackdrop").hidden = false;
+  document.getElementById("meetingTitle").focus();
+}
+
+function closeMeetingModal() {
+  document.getElementById("meetingModalBackdrop").hidden = true;
+}
+
+function renderMeetings() {
+  const query = document.getElementById("meetingSearch").value.trim().toLowerCase();
+  const filtered = [...meetings]
+    .filter((item) => `${item.title} ${item.location} ${item.participants} ${item.result}`.toLowerCase().includes(query))
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  document.getElementById("meetingList").innerHTML = filtered.length ? filtered.map((item) => {
+    const date = new Date(`${item.date}T00:00:00`);
+    return `<div class="meeting-card">
+      <div class="meeting-date">
+        <div><small>${new Intl.DateTimeFormat("id-ID", { month: "short" }).format(date)}</small><strong>${date.getDate()}</strong></div>
+      </div>
+      <div class="meeting-content">
+        <strong>${escapeHtml(item.title)}</strong>
+        <div class="meeting-meta">${escapeHtml(item.location || "Lokasi belum diisi")} · ${escapeHtml(item.participants || "Peserta belum diisi")}</div>
+        ${item.discussion ? `<p class="meeting-result"><b>Pembahasan:</b> ${escapeHtml(item.discussion)}</p>` : ""}
+        <p class="meeting-result"><b>Hasil:</b> ${escapeHtml(item.result)}</p>
+        ${item.fileName ? `<button class="attachment-link" data-download-meeting="${item.id}" title="Unduh lampiran">▾ ${escapeHtml(item.fileName)}</button>` : ""}
+      </div>
+      <div class="meeting-actions"><button class="delete-btn" data-delete-meeting="${item.id}" title="Hapus">×</button></div>
+    </div>`;
+  }).join("") : `<div class="empty-state"><div>✓</div><strong>Belum ada hasil rapat</strong><span>Tambahkan hasil rapat pertama Anda.</span></div>`;
+}
+
+document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => navigate(item.dataset.page)));
+document.querySelectorAll("[data-go]").forEach((item) => item.addEventListener("click", () => {
+  navigate(item.dataset.go);
+  if (item.dataset.dashboardLetter) {
+    activeLetterType = item.dataset.dashboardLetter;
+    document.querySelectorAll("[data-letter-type]").forEach((tab) => {
+      tab.classList.toggle("active", tab.dataset.letterType === activeLetterType);
+    });
+    document.getElementById("letterCategory").value = "all";
+    activeLetterCategory = "all";
+    renderTable();
+  }
+}));
+
+document.querySelectorAll("[data-template-category]").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    activeTemplateCategory = tab.dataset.templateCategory;
+    document.querySelectorAll("[data-template-category]").forEach((item) => {
+      item.classList.toggle("active", item === tab);
+    });
+    renderTemplates();
+  });
+});
+
+document.getElementById("templateGrid").addEventListener("click", async (event) => {
+  const copyButton = event.target.closest("[data-copy-template]");
+  const downloadButton = event.target.closest("[data-download-template]");
+  if (!copyButton && !downloadButton) return;
+
+  const id = copyButton ? copyButton.dataset.copyTemplate : downloadButton.dataset.downloadTemplate;
+  const template = getTemplate(id);
+  if (!template) return;
+
+  if (copyButton) {
+    try {
+      await navigator.clipboard.writeText(template.content);
+      copyButton.textContent = "Tersalin";
+      setTimeout(() => copyButton.textContent = "Salin Teks", 1500);
+    } catch {
+      alert("Salinan teks tidak dapat diakses oleh browser.");
+    }
+  }
+
+  if (downloadButton) {
+    const documentHtml = `<html><head><meta charset="UTF-8"></head><body><pre style="font-family:Calibri,Arial,sans-serif;font-size:12pt;white-space:pre-wrap">${escapeHtml(template.content)}</pre></body></html>`;
+    const blob = new Blob([documentHtml], { type: "application/msword" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${template.title}.doc`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+});
+document.getElementById("openAddModal").addEventListener("click", () => {
+  if (document.getElementById("meetingsPage").classList.contains("active")) openMeetingModal();
+  else openModal();
+});
+document.getElementById("closeModal").addEventListener("click", closeModal);
+document.getElementById("cancelModal").addEventListener("click", closeModal);
+document.getElementById("modalBackdrop").addEventListener("click", (event) => {
+  if (event.target.id === "modalBackdrop") closeModal();
+});
+document.getElementById("searchInput").addEventListener("input", renderTable);
+document.getElementById("letterCategory").addEventListener("change", (event) => {
+  activeLetterCategory = event.target.value;
+  renderTable();
+});
+document.getElementById("meetingSearch").addEventListener("input", renderMeetings);
+document.querySelectorAll("[data-letter-type]").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    activeLetterType = tab.dataset.letterType;
+    activeLetterCategory = "all";
+    document.getElementById("letterCategory").value = "all";
+    document.querySelectorAll("[data-letter-type]").forEach((item) => item.classList.toggle("active", item === tab));
+    renderTable();
+  });
+});
+
+document.getElementById("documentTable").addEventListener("change", (event) => {
+  const select = event.target.closest("[data-status]");
+  if (!select) return;
+  const id = Number(select.dataset.status);
+  const item = documents.find((documentItem) => documentItem.id === id);
+  if (!item) return;
+  if (item.type === "masuk" && select.value === "Hadir") {
+    const names = prompt("Siapa yang hadir?", item.attendance || "");
+    if (names !== null) item.attendance = names.trim();
+  }
+  if (item.type === "masuk" && select.value === "Tidak Hadir") item.attendance = "";
+  item.status = select.value;
+  saveDocuments();
+  renderAll();
+});
+
+document.getElementById("closeMeetingModal").addEventListener("click", closeMeetingModal);
+document.getElementById("cancelMeetingModal").addEventListener("click", closeMeetingModal);
+document.getElementById("meetingModalBackdrop").addEventListener("click", (event) => {
+  if (event.target.id === "meetingModalBackdrop") closeMeetingModal();
+});
+
+document.getElementById("meetingForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const id = Date.now();
+  const file = document.getElementById("meetingFile").files[0];
+  meetings.push({
+    id,
+    title: document.getElementById("meetingTitle").value.trim(),
+    date: document.getElementById("meetingDate").value,
+    location: document.getElementById("meetingLocation").value.trim(),
+    participants: document.getElementById("meetingParticipants").value.trim(),
+    discussion: document.getElementById("meetingDiscussion").value.trim(),
+    result: document.getElementById("meetingResult").value.trim(),
+    fileName: file ? file.name : "",
+    fileType: file ? file.type : ""
+  });
+  if (file) await saveAttachment(id, file);
+  saveMeetings();
+  closeMeetingModal();
+  renderMeetings();
+});
+
+document.getElementById("meetingList").addEventListener("click", (event) => {
+  const downloadButton = event.target.closest("[data-download-meeting]");
+  if (downloadButton) {
+    getAttachment(Number(downloadButton.dataset.downloadMeeting)).then((file) => {
+      if (!file) {
+        alert("Lampiran tidak ditemukan.");
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    return;
+  }
+
+  const deleteButton = event.target.closest("[data-delete-meeting]");
+  if (!deleteButton) return;
+  if (confirm("Hapus hasil rapat ini?")) {
+    const id = Number(deleteButton.dataset.deleteMeeting);
+    deleteAttachment(id);
+    meetings = meetings.filter((item) => item.id !== id);
+    saveMeetings();
+    renderMeetings();
+  }
+});
+
+document.getElementById("documentForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const type = document.getElementById("entryType").value;
+  const status = document.getElementById("docStatus").value;
+  const id = Date.now();
+  const file = document.getElementById("docFile").files[0];
+  const updatedData = {
+    type,
+    number: document.getElementById("docNumber").value.trim() || "-",
+    title: document.getElementById("docTitle").value.trim(),
+    date: document.getElementById("docDate").value,
+    status: type === "agenda" && status === "Diproses" ? "Terjadwal" : status,
+    sender: type === "agenda"
+      ? document.getElementById("docLocation").value.trim()
+      : document.getElementById("docSender").value.trim(),
+    time: type === "agenda" ? document.getElementById("docTime").value : "",
+    note: document.getElementById("docNote").value.trim(),
+    category: type === "keluar" ? document.getElementById("outgoingCategory").value : "",
+    attendance: type === "masuk" ? document.getElementById("docAttendance").value.trim() : ""
+  };
+  if (editingAgendaId !== null) {
+    const item = documents.find((documentItem) => documentItem.id === editingAgendaId);
+    if (item) Object.assign(item, updatedData);
+    saveDocuments();
+    closeModal();
+    renderAll();
+    return;
+  }
+  documents.push({
+    id,
+    type,
+    number: document.getElementById("docNumber").value.trim() || "-",
+    title: document.getElementById("docTitle").value.trim(),
+    date: document.getElementById("docDate").value,
+    status: type === "agenda" && status === "Diproses" ? "Terjadwal" : status,
+    sender: type === "agenda"
+      ? document.getElementById("docLocation").value.trim()
+      : document.getElementById("docSender").value.trim(),
+    time: type === "agenda" ? document.getElementById("docTime").value : "",
+    note: document.getElementById("docNote").value.trim(),
+    category: type === "keluar" ? document.getElementById("outgoingCategory").value : "",
+    attendance: type === "masuk" ? document.getElementById("docAttendance").value.trim() : "",
+    fileName: file ? file.name : "",
+    fileType: file ? file.type : ""
+  });
+  if (file) await saveAttachment(id, file);
+  saveDocuments();
+  closeModal();
+  renderAll();
+});
+
+document.getElementById("documentTable").addEventListener("click", (event) => {
+  const attendanceButton = event.target.closest("[data-attendance]");
+  if (attendanceButton) {
+    const id = Number(attendanceButton.dataset.attendance);
+    const item = documents.find((documentItem) => documentItem.id === id);
+    if (!item) return;
+    const names = prompt("Siapa yang hadir?", item.attendance || "");
+    if (names !== null) {
+      item.attendance = names.trim();
+      if (names.trim()) item.status = "Hadir";
+      saveDocuments();
+      renderAll();
+    }
+    return;
+  }
+  const downloadButton = event.target.closest("[data-download]");
+  if (downloadButton) {
+    const id = Number(downloadButton.dataset.download);
+    getAttachment(id).then((file) => {
+      if (!file) {
+        alert("Lampiran tidak ditemukan.");
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    return;
+  }
+
+  const button = event.target.closest("[data-delete]");
+  if (!button) return;
+  if (confirm("Hapus dokumen ini?")) {
+    deleteAttachment(Number(button.dataset.delete));
+    documents = documents.filter((item) => item.id !== Number(button.dataset.delete));
+    saveDocuments();
+    renderAll();
+  }
+});
+
+document.getElementById("calendarGrid").addEventListener("click", (event) => {
+  const agendaEvent = event.target.closest("[data-agenda-id]");
+  if (agendaEvent && agendaEvent.dataset.agendaId) {
+    openAgendaEditor(Number(agendaEvent.dataset.agendaId));
+    return;
+  }
+  const cell = event.target.closest(".calendar-cell");
+  if (cell) openModal(cell.dataset.date);
+});
+document.getElementById("prevMonth").addEventListener("click", () => {
+  calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
+  renderCalendar();
+});
+document.getElementById("nextMonth").addEventListener("click", () => {
+  calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1);
+  renderCalendar();
+});
+document.getElementById("todayBtn").addEventListener("click", () => {
+  calendarDate = new Date(today.getFullYear(), today.getMonth(), 1);
+  renderCalendar();
+});
+
+document.getElementById("deleteAgendaModal").addEventListener("click", () => {
+  if (editingAgendaId === null) return;
+  if (confirm("Hapus agenda ini?")) {
+    documents = documents.filter((item) => item.id !== editingAgendaId);
+    saveDocuments();
+    closeModal();
+    renderAll();
+  }
+});
+
+function renderAll() {
+  renderDashboard();
+  renderTable();
+  renderCalendar();
+  renderMeetings();
+  renderTemplates();
+}
+
+function setupLogin() {
+  const loginScreen = document.getElementById("loginScreen");
+  const loginForm = document.getElementById("loginForm");
+  const loginError = document.getElementById("loginError");
+  const passwordInput = document.getElementById("loginPassword");
+
+  if (sessionStorage.getItem(LOGIN_SESSION_KEY) === "true") {
+    loginScreen.classList.add("hidden");
+  } else {
+    loginScreen.classList.remove("hidden");
+  }
+
+  loginForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const username = document.getElementById("loginUsername").value.trim();
+    const password = passwordInput.value;
+    if (username === LOGIN_USERNAME && password === LOGIN_PASSWORD) {
+      sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
+      loginError.hidden = true;
+      loginScreen.classList.add("hidden");
+      document.getElementById("loginUsername").value = "";
+      passwordInput.value = "";
+      return;
+    }
+    loginError.hidden = false;
+    passwordInput.select();
+  });
+
+  document.getElementById("togglePassword").addEventListener("click", () => {
+    const isPassword = passwordInput.type === "password";
+    passwordInput.type = isPassword ? "text" : "password";
+  });
+
+  document.getElementById("logoutButton").addEventListener("click", () => {
+    sessionStorage.removeItem(LOGIN_SESSION_KEY);
+    loginScreen.classList.remove("hidden");
+  });
+}
+
+renderAll();
+setupLogin();
