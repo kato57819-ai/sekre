@@ -792,9 +792,17 @@ async function syncDatabase() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
         localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
         renderAll();
-        return;
       }
-      await saveCloudData();
+      db.collection("sekre").doc("shared").onSnapshot((remoteSnapshot) => {
+        if (!remoteSnapshot.exists) return;
+        const remoteData = remoteSnapshot.data();
+        documents = Array.isArray(remoteData.documents) ? remoteData.documents : documents;
+        meetings = Array.isArray(remoteData.meetings) ? remoteData.meetings : meetings;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+        localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
+        renderAll();
+      });
+      if (!snapshot.exists) await saveCloudData();
       return;
     }
 
