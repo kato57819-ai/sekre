@@ -19,6 +19,14 @@ body {
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 
+body.read-only .delete-btn,
+body.read-only .meeting-actions,
+body.read-only #openAddModal,
+body.read-only [data-attendance],
+body.read-only #deleteAgendaModal { display: none !important; }
+
+body.read-only .status-select { opacity: 1; cursor: default; }
+
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;

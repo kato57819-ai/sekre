@@ -5,6 +5,8 @@ const DB_STORE = "attachments";
 const LOGIN_SESSION_KEY = "sekre_logged_in";
 const LOGIN_USERNAME = "sako";
 const LOGIN_PASSWORD = "sako135";
+const VIEWER_PASSWORD = "sako123";
+let currentRole = "admin";
 
 const today = new Date();
 const toDateValue = (date) => {
@@ -84,6 +86,7 @@ function loadMeetings() {
 }
 
 function saveMeetings() {
+  if (currentRole !== "admin") return;
   localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
   saveCloudData();
   fetch("/api/meetings", {
@@ -113,6 +116,7 @@ function loadDocuments() {
 }
 
 function saveDocuments() {
+  if (currentRole !== "admin") return;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
   saveCloudData();
   fetch("/api/documents", {
@@ -123,6 +127,7 @@ function saveDocuments() {
 }
 
 async function saveCloudData() {
+  if (currentRole !== "admin") return;
   if (!window.firebase || !window.SEKRE_FIREBASE_CONFIG) return;
   if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
   await firebase.firestore().collection("sekre").doc("shared").set({
@@ -305,13 +310,13 @@ function renderTable() {
       <td>
         <strong>${escapeHtml(item.title)}</strong>
         <small>${escapeHtml(item.sender || "-")}</small>
-        ${item.type === "masuk" ? `<button class="attachment-link" data-attendance="${item.id}" title="Ubah daftar hadir">${item.attendance ? `Hadir: ${escapeHtml(item.attendance)}` : "Tambah daftar hadir"}</button>` : ""}
+        ${item.type === "masuk" && currentRole === "admin" ? `<button class="attachment-link" data-attendance="${item.id}" title="Ubah daftar hadir">${item.attendance ? `Hadir: ${escapeHtml(item.attendance)}` : "Tambah daftar hadir"}</button>` : (item.attendance ? `<span class="attendance-readonly">Hadir: ${escapeHtml(item.attendance)}</span>` : "")}
         ${item.fileName ? `<button class="attachment-link" data-download="${item.id}" title="Unduh lampiran">▾ ${escapeHtml(item.fileName)}</button>` : ""}
       </td>
       <td><span class="type-badge"><i class="type-dot ${item.type}"></i>${item.type === "keluar" ? outgoingCategoryLabel(item.category) : typeLabel(item.type)}</span></td>
       <td>${formatDate(item.date)}</td>
       <td>
-        <select class="status-select ${statusClass(item.status)}" data-status="${item.id}" aria-label="Ubah status ${escapeHtml(item.title)}">
+        <select class="status-select ${statusClass(item.status)}" data-status="${item.id}" aria-label="Ubah status ${escapeHtml(item.title)}" ${currentRole === "admin" ? "" : "disabled"}>
           ${item.type === "masuk" ? `
             <option value="Hadir" ${item.status === "Hadir" ? "selected" : ""}>Hadir</option>
             <option value="Tidak Hadir" ${item.status === "Tidak Hadir" ? "selected" : ""}>Tidak Hadir</option>
@@ -510,6 +515,7 @@ document.getElementById("templateGrid").addEventListener("click", async (event) 
   }
 });
 document.getElementById("openAddModal").addEventListener("click", () => {
+  if (currentRole !== "admin") return;
   if (document.getElementById("meetingsPage").classList.contains("active")) openMeetingModal();
   else openModal();
 });
@@ -535,6 +541,7 @@ document.querySelectorAll("[data-letter-type]").forEach((tab) => {
 });
 
 document.getElementById("documentTable").addEventListener("change", (event) => {
+  if (currentRole !== "admin") return;
   const select = event.target.closest("[data-status]");
   if (!select) return;
   const id = Number(select.dataset.status);
@@ -558,6 +565,7 @@ document.getElementById("meetingModalBackdrop").addEventListener("click", (event
 
 document.getElementById("meetingForm").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (currentRole !== "admin") return;
   const id = Date.now();
   const file = document.getElementById("meetingFile").files[0];
   meetings.push({
@@ -596,7 +604,7 @@ document.getElementById("meetingList").addEventListener("click", (event) => {
   }
 
   const deleteButton = event.target.closest("[data-delete-meeting]");
-  if (!deleteButton) return;
+  if (!deleteButton || currentRole !== "admin") return;
   if (confirm("Hapus hasil rapat ini?")) {
     const id = Number(deleteButton.dataset.deleteMeeting);
     deleteAttachment(id);
@@ -608,6 +616,7 @@ document.getElementById("meetingList").addEventListener("click", (event) => {
 
 document.getElementById("documentForm").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (currentRole !== "admin") return;
   const type = document.getElementById("entryType").value;
   const status = document.getElementById("docStatus").value;
   const id = Date.now();
@@ -660,6 +669,7 @@ document.getElementById("documentForm").addEventListener("submit", async (event)
 document.getElementById("documentTable").addEventListener("click", (event) => {
   const attendanceButton = event.target.closest("[data-attendance]");
   if (attendanceButton) {
+    if (currentRole !== "admin") return;
     const id = Number(attendanceButton.dataset.attendance);
     const item = documents.find((documentItem) => documentItem.id === id);
     if (!item) return;
@@ -691,7 +701,7 @@ document.getElementById("documentTable").addEventListener("click", (event) => {
   }
 
   const button = event.target.closest("[data-delete]");
-  if (!button) return;
+  if (!button || currentRole !== "admin") return;
   if (confirm("Hapus dokumen ini?")) {
     deleteAttachment(Number(button.dataset.delete));
     documents = documents.filter((item) => item.id !== Number(button.dataset.delete));
@@ -701,6 +711,7 @@ document.getElementById("documentTable").addEventListener("click", (event) => {
 });
 
 document.getElementById("calendarGrid").addEventListener("click", (event) => {
+  if (currentRole !== "admin") return;
   const agendaEvent = event.target.closest("[data-agenda-id]");
   if (agendaEvent && agendaEvent.dataset.agendaId) {
     openAgendaEditor(Number(agendaEvent.dataset.agendaId));
@@ -745,16 +756,28 @@ function setupLogin() {
   const loginForm = document.getElementById("loginForm");
   const loginError = document.getElementById("loginError");
   const passwordInput = document.getElementById("loginPassword");
+  const applyRole = () => {
+    document.body.classList.toggle("read-only", currentRole !== "admin");
+    const openAddModal = document.getElementById("openAddModal");
+    if (openAddModal) openAddModal.hidden = currentRole !== "admin";
+    const profileRole = document.querySelector(".profile span");
+    if (profileRole) profileRole.textContent = currentRole === "admin" ? "Administrator" : "Mode lihat saja";
+  };
 
   if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
     if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
     firebase.auth().onAuthStateChanged((user) => {
       if (user) {
         sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
+        currentRole = sessionStorage.getItem("sekre_role") || "viewer";
+        applyRole();
         loginScreen.classList.add("hidden");
         syncDatabase();
       } else {
         sessionStorage.removeItem(LOGIN_SESSION_KEY);
+        sessionStorage.removeItem("sekre_role");
+        currentRole = "viewer";
+        applyRole();
         loginScreen.classList.remove("hidden");
       }
     });
@@ -768,12 +791,18 @@ function setupLogin() {
     event.preventDefault();
     const username = document.getElementById("loginUsername").value.trim();
     const password = passwordInput.value;
-    if (username === LOGIN_USERNAME && password === LOGIN_PASSWORD) {
+    if (username === LOGIN_USERNAME && (password === LOGIN_PASSWORD || password === VIEWER_PASSWORD)) {
       try {
         if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
-          await firebase.auth().signInWithEmailAndPassword("kato57819@gmail.com", password);
+          const email = password === LOGIN_PASSWORD
+            ? "kato57819@gmail.com"
+            : "kato57819+viewer@gmail.com";
+          await firebase.auth().signInWithEmailAndPassword(email, password);
         }
         sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
+        currentRole = password === LOGIN_PASSWORD ? "admin" : "viewer";
+        sessionStorage.setItem("sekre_role", currentRole);
+        applyRole();
         loginError.hidden = true;
         loginScreen.classList.add("hidden");
         document.getElementById("loginUsername").value = "";
