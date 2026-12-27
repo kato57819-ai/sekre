@@ -746,23 +746,42 @@ function setupLogin() {
   const loginError = document.getElementById("loginError");
   const passwordInput = document.getElementById("loginPassword");
 
-  if (sessionStorage.getItem(LOGIN_SESSION_KEY) === "true") {
+  if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+    if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+    firebase.auth().onAuthStateChanged((user) => {
+      if (user) {
+        sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
+        loginScreen.classList.add("hidden");
+        syncDatabase();
+      } else {
+        sessionStorage.removeItem(LOGIN_SESSION_KEY);
+        loginScreen.classList.remove("hidden");
+      }
+    });
+  } else if (sessionStorage.getItem(LOGIN_SESSION_KEY) === "true") {
     loginScreen.classList.add("hidden");
   } else {
     loginScreen.classList.remove("hidden");
   }
 
-  loginForm.addEventListener("submit", (event) => {
+  loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const username = document.getElementById("loginUsername").value.trim();
     const password = passwordInput.value;
     if (username === LOGIN_USERNAME && password === LOGIN_PASSWORD) {
-      sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
-      loginError.hidden = true;
-      loginScreen.classList.add("hidden");
-      document.getElementById("loginUsername").value = "";
-      passwordInput.value = "";
-      return;
+      try {
+        if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+          await firebase.auth().signInWithEmailAndPassword("kato57819@gmail.com", password);
+        }
+        sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
+        loginError.hidden = true;
+        loginScreen.classList.add("hidden");
+        document.getElementById("loginUsername").value = "";
+        passwordInput.value = "";
+        return;
+      } catch {
+        loginError.hidden = false;
+      }
     }
     loginError.hidden = false;
     passwordInput.select();
@@ -773,8 +792,9 @@ function setupLogin() {
     passwordInput.type = isPassword ? "text" : "password";
   });
 
-  document.getElementById("logoutButton").addEventListener("click", () => {
+  document.getElementById("logoutButton").addEventListener("click", async () => {
     sessionStorage.removeItem(LOGIN_SESSION_KEY);
+    if (window.firebase && firebase.apps.length) await firebase.auth().signOut();
     loginScreen.classList.remove("hidden");
   });
 }
@@ -842,4 +862,3 @@ async function syncDatabase() {
 
 renderAll();
 setupLogin();
-syncDatabase();
