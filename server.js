@@ -5,7 +5,7 @@ const { DatabaseSync } = require("node:sqlite");
 
 const PORT = process.env.PORT || 8080;
 const ROOT = __dirname;
-const DB_PATH = path.join(ROOT, "sekre.sqlite");
+const DB_PATH = process.env.DB_PATH || path.join(ROOT, "sekre.sqlite");
 const db = new DatabaseSync(DB_PATH);
 
 db.exec(`
