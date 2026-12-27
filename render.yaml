@@ -2,12 +2,6 @@ services:
   - type: web
     name: sekre
     runtime: node
+    plan: free
     buildCommand: npm install
     startCommand: npm start
-    disk:
-      name: sekre-data
-      mountPath: /data
-      sizeGB: 1
-    envVars:
-      - key: DB_PATH
-        value: /data/sekre.sqlite

@@ -85,6 +85,7 @@ function loadMeetings() {
 
 function saveMeetings() {
   localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
+  saveCloudData();
   fetch("/api/meetings", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -113,11 +114,22 @@ function loadDocuments() {
 
 function saveDocuments() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+  saveCloudData();
   fetch("/api/documents", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(documents)
   }).catch(() => {});
+}
+
+async function saveCloudData() {
+  if (!window.firebase || !window.SEKRE_FIREBASE_CONFIG) return;
+  if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+  await firebase.firestore().collection("sekre").doc("shared").set({
+    documents,
+    meetings,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
 }
 
 function openFileDatabase() {
@@ -769,6 +781,23 @@ function setupLogin() {
 
 async function syncDatabase() {
   try {
+    if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+      if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+      const db = firebase.firestore();
+      const snapshot = await db.collection("sekre").doc("shared").get();
+      if (snapshot.exists) {
+        const data = snapshot.data();
+        documents = Array.isArray(data.documents) ? data.documents : seedDocuments;
+        meetings = Array.isArray(data.meetings) ? data.meetings : [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+        localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
+        renderAll();
+        return;
+      }
+      await saveCloudData();
+      return;
+    }
+
     const response = await fetch("/api/data");
     if (!response.ok) throw new Error("Database tidak dapat dibuka");
     const data = await response.json();
