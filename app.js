@@ -85,6 +85,11 @@ function loadMeetings() {
 
 function saveMeetings() {
   localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
+  fetch("/api/meetings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(meetings)
+  }).catch(() => {});
 }
 
 function loadDocuments() {
@@ -108,6 +113,11 @@ function loadDocuments() {
 
 function saveDocuments() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+  fetch("/api/documents", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(documents)
+  }).catch(() => {});
 }
 
 function openFileDatabase() {
@@ -124,37 +134,39 @@ function openFileDatabase() {
 
 async function saveAttachment(id, file) {
   if (!file) return;
-  const db = await openFileDatabase();
-  await new Promise((resolve, reject) => {
-    const transaction = db.transaction(DB_STORE, "readwrite");
-    transaction.objectStore(DB_STORE).put(file, id);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
+  const data = await fileToBase64(file);
+  await fetch(`/api/attachments/${encodeURIComponent(id)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: file.name, type: file.type, data })
   });
-  db.close();
 }
 
 async function getAttachment(id) {
-  const db = await openFileDatabase();
-  const file = await new Promise((resolve, reject) => {
-    const transaction = db.transaction(DB_STORE, "readonly");
-    const request = transaction.objectStore(DB_STORE).get(id);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  db.close();
-  return file;
+  const response = await fetch(`/api/attachments/${encodeURIComponent(id)}`);
+  if (!response.ok) return null;
+  const attachment = await response.json();
+  return base64ToFile(attachment.data, attachment.name, attachment.type);
 }
 
 async function deleteAttachment(id) {
-  const db = await openFileDatabase();
-  await new Promise((resolve, reject) => {
-    const transaction = db.transaction(DB_STORE, "readwrite");
-    transaction.objectStore(DB_STORE).delete(id);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
+  await fetch(`/api/attachments/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
   });
-  db.close();
+}
+
+function base64ToFile(base64, name, type) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new File([bytes], name, { type });
 }
 
 const formatDate = (value) => new Intl.DateTimeFormat("id-ID", {
@@ -755,5 +767,42 @@ function setupLogin() {
   });
 }
 
+async function syncDatabase() {
+  try {
+    const response = await fetch("/api/data");
+    if (!response.ok) throw new Error("Database tidak dapat dibuka");
+    const data = await response.json();
+    const serverHasDocuments = Array.isArray(data.documents) && data.documents.length > 0;
+    const serverHasMeetings = Array.isArray(data.meetings) && data.meetings.length > 0;
+    const hasLocalDocuments = Boolean(localStorage.getItem(STORAGE_KEY));
+    const hasLocalMeetings = Boolean(localStorage.getItem(MEETING_KEY));
+
+    if (serverHasDocuments) {
+      documents = data.documents;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+    } else if (hasLocalDocuments) {
+      saveDocuments();
+    } else {
+      documents = seedDocuments;
+      saveDocuments();
+    }
+
+    if (serverHasMeetings) {
+      meetings = data.meetings;
+      localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
+    } else if (hasLocalMeetings) {
+      saveMeetings();
+    } else {
+      meetings = [];
+      saveMeetings();
+    }
+
+    renderAll();
+  } catch {
+    localStorage.setItem("sekre_sync_error", "Database tidak dapat tersambung");
+  }
+}
+
 renderAll();
 setupLogin();
+syncDatabase();
