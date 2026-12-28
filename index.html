@@ -212,13 +212,37 @@
 
     <section class="page" id="meetingsPage">
       <article class="panel">
-        <div class="toolbar">
-          <div class="search-box">
-            <span>⌕</span>
-            <input id="meetingSearch" type="search" placeholder="Cari hasil rapat...">
+        <div class="meeting-summary">
+          <article class="meeting-stat dark">
+            <span class="meeting-stat-icon">▦</span>
+            <div><strong id="totalMeetingCount">0</strong><small>Total Rapat</small></div>
+          </article>
+          <article class="meeting-stat">
+            <span class="meeting-stat-icon success">✓</span>
+            <div><strong id="finishedMeetingCount">0</strong><small>Selesai</small></div>
+          </article>
+          <article class="meeting-stat">
+            <span class="meeting-stat-icon pending">!</span>
+            <div><strong id="pendingMeetingCount">0</strong><small>Tindak Lanjut</small></div>
+          </article>
+        </div>
+        <div class="meeting-toolbar">
+          <strong>Daftar Hasil Rapat</strong>
+          <div class="meeting-toolbar-row">
+            <div class="search-box">
+              <span>⌕</span>
+              <input id="meetingSearch" type="search" placeholder="Cari judul atau agenda rapat...">
+            </div>
+            <button type="button" class="meeting-search-button" id="meetingSearchButton" aria-label="Cari">⌕</button>
+          </div>
+          <div class="meeting-filter-tabs" aria-label="Filter status rapat">
+            <button type="button" class="meeting-filter active" data-meeting-filter="Semua">Semua</button>
+            <button type="button" class="meeting-filter" data-meeting-filter="Terbaru">Terbaru</button>
+            <button type="button" class="meeting-filter" data-meeting-filter="Selesai">Selesai</button>
+            <button type="button" class="meeting-filter" data-meeting-filter="Proses">Proses</button>
           </div>
         </div>
-        <div class="meeting-list" id="meetingList"></div>
+        <div class="meeting-card-list" id="meetingList"></div>
         <form class="meeting-chat-composer" id="quickMeetingForm" hidden>
           <textarea id="quickMeetingNote" rows="2" placeholder="Tulis pembahasan atau hasil rapat..." required></textarea>
           <button type="submit" class="primary-btn" aria-label="Kirim catatan">Kirim</button>
@@ -358,6 +382,14 @@
           <label class="wide">
             Keputusan / Hasil
             <textarea id="meetingResult" rows="4" placeholder="Keputusan, tindak lanjut, dan penanggung jawab" required></textarea>
+          </label>
+          <label>
+            Status
+            <select id="meetingStatus">
+              <option value="Selesai">Selesai</option>
+              <option value="Proses">Proses</option>
+              <option value="Tindak Lanjut">Tindak Lanjut</option>
+            </select>
           </label>
           <label class="wide">
             Lampiran Notulen

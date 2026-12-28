@@ -29,6 +29,8 @@ let activeLetterType = "masuk";
 let activeLetterCategory = "all";
 let meetings = loadMeetings();
 let editingAgendaId = null;
+let editingMeetingId = null;
+let activeMeetingFilter = "Semua";
 let selectedCalendarDate = null;
 let activeTemplateCategory = "all";
 
@@ -595,38 +597,76 @@ function openAgendaEditor(id) {
 
 function openMeetingModal() {
   document.getElementById("meetingForm").reset();
+  editingMeetingId = null;
+  document.getElementById("meetingModalTitle").textContent = "Tambah Hasil Rapat";
   document.getElementById("meetingDate").value = toDateValue(today);
   document.getElementById("meetingModalBackdrop").hidden = false;
   document.getElementById("meetingTitle").focus();
 }
 
+function openMeetingDetail(id) {
+  const item = meetings.find((meeting) => meeting.id === id);
+  if (!item) return;
+  editingMeetingId = id;
+  document.getElementById("meetingModalTitle").textContent = "Detail Hasil Rapat";
+  document.getElementById("meetingTitle").value = item.title || "";
+  document.getElementById("meetingDate").value = item.date || toDateValue(today);
+  document.getElementById("meetingLocation").value = item.location || "";
+  document.getElementById("meetingParticipants").value = item.participants || "";
+  document.getElementById("meetingDiscussion").value = item.discussion || "";
+  document.getElementById("meetingResult").value = item.result || "";
+  document.getElementById("meetingStatus").value = meetingStatus(item);
+  document.getElementById("meetingModalBackdrop").hidden = false;
+}
+
 function closeMeetingModal() {
   document.getElementById("meetingModalBackdrop").hidden = true;
+  editingMeetingId = null;
 }
 
 function renderMeetings() {
   const query = document.getElementById("meetingSearch").value.trim().toLowerCase();
   const filtered = [...meetings]
     .filter((item) => `${item.title} ${item.location} ${item.participants} ${item.result}`.toLowerCase().includes(query))
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .filter((item) => {
+      if (activeMeetingFilter === "Semua") return true;
+      if (activeMeetingFilter === "Terbaru") return true;
+      return meetingStatus(item) === activeMeetingFilter;
+    })
+    .sort((a, b) => activeMeetingFilter === "Terbaru"
+      ? b.date.localeCompare(a.date)
+      : b.date.localeCompare(a.date));
 
-  document.getElementById("meetingList").innerHTML = filtered.length ? `<div class="chat-thread">${filtered.map((item) => {
+  document.getElementById("totalMeetingCount").textContent = String(meetings.length);
+  document.getElementById("finishedMeetingCount").textContent = String(meetings.filter((item) => meetingStatus(item) === "Selesai").length);
+  document.getElementById("pendingMeetingCount").textContent = String(meetings.filter((item) => meetingStatus(item) !== "Selesai").length);
+
+  document.getElementById("meetingList").innerHTML = filtered.length ? filtered.map((item) => {
     const date = new Date(`${item.date}T00:00:00`);
     const dateLabel = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric" }).format(date);
+    const status = meetingStatus(item);
+    const statusClass = status === "Selesai" ? "finished" : status === "Proses" ? "process" : "pending";
     return `
-      <div class="chat-date">${escapeHtml(dateLabel)}</div>
-      <div class="chat-bubble">
-        <div class="chat-bubble-header">
+      <article class="meeting-result-card">
+        <div class="meeting-result-card-header">
           <strong>${escapeHtml(item.title)}</strong>
-          ${currentRole === "admin" ? `<button class="chat-delete" data-delete-meeting="${item.id}" title="Hapus catatan">×</button>` : ""}
+          <span class="meeting-status ${statusClass}">${escapeHtml(status)}</span>
         </div>
-        ${item.discussion ? `<div class="chat-section"><span>Pembahasan</span><p>${escapeHtml(item.discussion)}</p></div>` : ""}
-        <div class="chat-section chat-result"><span>Keputusan / hasil</span><p>${escapeHtml(item.result)}</p></div>
-        <div class="chat-meta">${escapeHtml(item.location || "Lokasi belum diisi")} · ${escapeHtml(item.participants || "Peserta belum diisi")}</div>
-        ${item.fileName ? `<button class="chat-attachment" data-download-meeting="${item.id}">📎 ${escapeHtml(item.fileName)}</button>` : ""}
-        <div class="chat-time">${escapeHtml(item.timeLabel || "Catatan rapat")}</div>
-      </div>`;
-  }).join("")}</div>` : `<div class="empty-state"><div>✓</div><strong>Belum ada catatan rapat</strong><span>Tambahkan catatan rapat pertama Anda.</span></div>`;
+        <div class="meeting-result-date">${escapeHtml(dateLabel)} · ${escapeHtml(item.timeLabel || "Waktu belum diisi")}</div>
+        <p>${escapeHtml(item.discussion || item.result || "Belum ada ringkasan pembahasan.")}</p>
+        <div class="meeting-result-footer">
+          <span>${escapeHtml(item.location || "Lokasi belum diisi")}</span>
+          <button type="button" class="meeting-detail-button" data-detail-meeting="${item.id}">Lihat Detail <b>→</b></button>
+        </div>
+      </article>`;
+  }).join("") : `<div class="empty-state"><div>✓</div><strong>Belum ada hasil rapat</strong><span>Tambahkan hasil rapat pertama Anda.</span></div>`;
+}
+
+function meetingStatus(item) {
+  if (item.status) return item.status;
+  if (item.result && /tindak lanjut|menyusul|belum/i.test(item.result)) return "Tindak Lanjut";
+  if (item.result) return "Selesai";
+  return "Proses";
 }
 
 document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => navigate(item.dataset.page)));
@@ -699,6 +739,14 @@ document.getElementById("letterCategory").addEventListener("change", (event) => 
   renderTable();
 });
 document.getElementById("meetingSearch").addEventListener("input", renderMeetings);
+document.getElementById("meetingSearchButton").addEventListener("click", renderMeetings);
+document.querySelectorAll("[data-meeting-filter]").forEach((button) => {
+  button.addEventListener("click", () => {
+    activeMeetingFilter = button.dataset.meetingFilter;
+    document.querySelectorAll("[data-meeting-filter]").forEach((item) => item.classList.toggle("active", item === button));
+    renderMeetings();
+  });
+});
 document.querySelectorAll("[data-letter-type]").forEach((tab) => {
   tab.addEventListener("click", () => {
     activeLetterType = tab.dataset.letterType;
@@ -735,20 +783,32 @@ document.getElementById("meetingModalBackdrop").addEventListener("click", (event
 document.getElementById("meetingForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (currentRole !== "admin") return;
-  const id = Date.now();
   const file = document.getElementById("meetingFile").files[0];
-  meetings.push({
-    id,
+  const id = editingMeetingId !== null ? editingMeetingId : Date.now();
+  const updatedMeeting = {
     title: document.getElementById("meetingTitle").value.trim(),
     date: document.getElementById("meetingDate").value,
     location: document.getElementById("meetingLocation").value.trim(),
     participants: document.getElementById("meetingParticipants").value.trim(),
     discussion: document.getElementById("meetingDiscussion").value.trim(),
     result: document.getElementById("meetingResult").value.trim(),
+    status: document.getElementById("meetingStatus").value,
     timeLabel: new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date()),
     fileName: file ? file.name : "",
     fileType: file ? file.type : ""
-  });
+  };
+  if (editingMeetingId !== null) {
+    const existing = meetings.find((item) => item.id === editingMeetingId);
+    if (existing) {
+      if (!file) {
+        updatedMeeting.fileName = existing.fileName || "";
+        updatedMeeting.fileType = existing.fileType || "";
+      }
+      Object.assign(existing, updatedMeeting);
+    }
+  } else {
+    meetings.push({ id, ...updatedMeeting });
+  }
   if (file) await saveAttachment(id, file);
   saveMeetings();
   closeMeetingModal();
@@ -770,6 +830,7 @@ document.getElementById("quickMeetingForm").addEventListener("submit", async (ev
     participants: "",
     discussion: note,
     result: "",
+    status: "Tindak Lanjut",
     timeLabel: new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(now),
     fileName: "",
     fileType: ""
@@ -781,6 +842,11 @@ document.getElementById("quickMeetingForm").addEventListener("submit", async (ev
 });
 
 document.getElementById("meetingList").addEventListener("click", (event) => {
+  const detailButton = event.target.closest("[data-detail-meeting]");
+  if (detailButton) {
+    openMeetingDetail(Number(detailButton.dataset.detailMeeting));
+    return;
+  }
   const downloadButton = event.target.closest("[data-download-meeting]");
   if (downloadButton) {
     getAttachment(Number(downloadButton.dataset.downloadMeeting)).then((file) => {
