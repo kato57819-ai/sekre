@@ -755,6 +755,31 @@ document.getElementById("meetingForm").addEventListener("submit", async (event) 
   renderMeetings();
 });
 
+document.getElementById("quickMeetingForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (currentRole !== "admin") return;
+  const noteInput = document.getElementById("quickMeetingNote");
+  const note = noteInput.value.trim();
+  if (!note) return;
+  const now = new Date();
+  meetings.push({
+    id: Date.now(),
+    title: "Catatan Rapat",
+    date: toDateValue(now),
+    location: "",
+    participants: "",
+    discussion: note,
+    result: "",
+    timeLabel: new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(now),
+    fileName: "",
+    fileType: ""
+  });
+  saveMeetings();
+  noteInput.value = "";
+  renderMeetings();
+  document.getElementById("meetingList").scrollTop = document.getElementById("meetingList").scrollHeight;
+});
+
 document.getElementById("meetingList").addEventListener("click", (event) => {
   const downloadButton = event.target.closest("[data-download-meeting]");
   if (downloadButton) {
@@ -942,6 +967,8 @@ function setupLogin() {
     document.body.classList.toggle("read-only", currentRole !== "admin");
     const openAddModal = document.getElementById("openAddModal");
     if (openAddModal) openAddModal.hidden = currentRole !== "admin";
+    const quickForm = document.getElementById("quickMeetingForm");
+    if (quickForm) quickForm.hidden = currentRole !== "admin";
     const profileRole = document.querySelector(".profile span");
     if (profileRole) profileRole.textContent = currentRole === "admin" ? "Administrator" : "Mode lihat saja";
   };
