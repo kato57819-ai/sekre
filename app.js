@@ -152,6 +152,10 @@ function openFileDatabase() {
 
 async function saveAttachment(id, file) {
   if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Lampiran maksimal 5 MB.");
+    return;
+  }
   if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
     if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
     if (firebase.storage) {
@@ -174,8 +178,8 @@ async function saveAttachment(id, file) {
     }
   }
   const data = await fileToBase64(file);
-  if (data.length > 700 * 1024) {
-    alert("Lampiran terlalu besar untuk penyimpanan lintas perangkat. Gunakan file di bawah 500 KB.");
+  if (data.length > 5 * 1024 * 1024) {
+    alert("Lampiran maksimal 5 MB.");
     return;
   }
   const item = [...documents, ...meetings].find((entry) => entry.id === id);
