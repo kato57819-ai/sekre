@@ -624,12 +624,41 @@ function renderMeetingAttendance() {
 function openMeetingDetail(id) {
   const item = meetings.find((meeting) => meeting.id === id);
   if (!item) return;
+  const attendance = Array.isArray(item.attendance)
+    ? item.attendance.map((person) => ({ name: person.name || "", division: person.division || "" }))
+    : (item.participants || "").split(",").filter(Boolean).map((text) => {
+        const match = text.trim().match(/^(.+?)\s*\((.+)\)$/);
+        return match ? { name: match[1], division: match[2] } : { name: text.trim(), division: "" };
+      });
+  const date = new Date(`${item.date}T00:00:00`);
+  const dateLabel = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date);
+  document.getElementById("meetingDetailTitle").textContent = item.title || "Hasil Rapat";
+  document.getElementById("meetingDetailContent").innerHTML = `
+    <div class="meeting-detail-meta">
+      <span>${escapeHtml(dateLabel)}</span>
+      <span class="meeting-status ${meetingStatus(item) === "Selesai" ? "finished" : meetingStatus(item) === "Proses" ? "process" : "pending"}">${escapeHtml(meetingStatus(item))}</span>
+    </div>
+    <section class="meeting-detail-section"><h3>Lokasi</h3><p>${escapeHtml(item.location || "Lokasi belum diisi")}</p></section>
+    <section class="meeting-detail-section"><h3>Absensi Peserta</h3>
+      ${attendance.length ? `<ol class="meeting-detail-attendance">${attendance.map((person) => `<li><strong>${escapeHtml(person.name)}</strong>${person.division ? ` · ${escapeHtml(person.division)}` : ""}</li>`).join("")}</ol>` : `<p>Belum ada peserta.</p>`}
+    </section>
+    <section class="meeting-detail-section"><h3>Notulen Rapat</h3><p>${escapeHtml(item.notulen || item.discussion || "Belum ada notulen.")}</p></section>
+    <section class="meeting-detail-section"><h3>Keputusan / Hasil</h3><p>${escapeHtml(item.result || "Belum ada keputusan.")}</p></section>
+    ${item.fileName ? `<section class="meeting-detail-section"><h3>Lampiran</h3><button type="button" class="meeting-detail-attachment" data-download-meeting="${item.id}">📎 ${escapeHtml(item.fileName)}</button></section>` : ""}
+  `;
+  document.getElementById("editMeetingButton").hidden = currentRole !== "admin";
+  document.getElementById("editMeetingButton").dataset.editMeeting = String(id);
+  document.getElementById("meetingDetailBackdrop").hidden = false;
+}
+
+function openMeetingDetailForEdit(id) {
+  const item = meetings.find((meeting) => meeting.id === id);
+  if (!item) return;
   editingMeetingId = id;
-  document.getElementById("meetingModalTitle").textContent = "Detail Hasil Rapat";
+  document.getElementById("meetingModalTitle").textContent = "Edit Hasil Rapat";
   document.getElementById("meetingTitle").value = item.title || "";
   document.getElementById("meetingDate").value = item.date || toDateValue(today);
   document.getElementById("meetingLocation").value = item.location || "";
-  document.getElementById("meetingParticipants").value = item.participants || "";
   meetingAttendance = Array.isArray(item.attendance)
     ? item.attendance.map((person) => ({ name: person.name || "", division: person.division || "" }))
     : (item.participants || "").split(",").filter(Boolean).map((text) => {
@@ -658,9 +687,11 @@ function renderMeetings() {
       if (activeMeetingFilter === "Terbaru") return true;
       return meetingStatus(item) === activeMeetingFilter;
     })
-    .sort((a, b) => activeMeetingFilter === "Terbaru"
-      ? b.date.localeCompare(a.date)
-      : b.date.localeCompare(a.date));
+    .sort((a, b) => {
+      const aTime = Number(a.createdAt || a.id || 0);
+      const bTime = Number(b.createdAt || b.id || 0);
+      return bTime - aTime;
+    });
 
   document.getElementById("totalMeetingCount").textContent = String(meetings.length);
   document.getElementById("finishedMeetingCount").textContent = String(meetings.filter((item) => meetingStatus(item) === "Selesai").length);
@@ -806,6 +837,33 @@ document.getElementById("meetingModalBackdrop").addEventListener("click", (event
   if (event.target.id === "meetingModalBackdrop") closeMeetingModal();
 });
 
+function closeMeetingDetail() {
+  document.getElementById("meetingDetailBackdrop").hidden = true;
+}
+
+document.getElementById("closeMeetingDetail").addEventListener("click", closeMeetingDetail);
+document.getElementById("closeMeetingDetailButton").addEventListener("click", closeMeetingDetail);
+document.getElementById("meetingDetailBackdrop").addEventListener("click", (event) => {
+  if (event.target.id === "meetingDetailBackdrop") closeMeetingDetail();
+  const attachmentButton = event.target.closest("[data-download-meeting]");
+  if (attachmentButton) {
+    getAttachment(Number(attachmentButton.dataset.downloadMeeting)).then((file) => {
+      if (!file) return alert("Lampiran tidak ditemukan.");
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+});
+document.getElementById("editMeetingButton").addEventListener("click", () => {
+  const id = Number(document.getElementById("editMeetingButton").dataset.editMeeting);
+  closeMeetingDetail();
+  openMeetingDetailForEdit(id);
+});
+
 document.getElementById("meetingForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (currentRole !== "admin") return;
@@ -825,6 +883,9 @@ document.getElementById("meetingForm").addEventListener("submit", async (event) 
     result: document.getElementById("meetingResult").value.trim(),
     status: document.getElementById("meetingStatus").value,
     timeLabel: new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date()),
+    createdAt: editingMeetingId !== null
+      ? (meetings.find((item) => item.id === editingMeetingId)?.createdAt || Date.now())
+      : Date.now(),
     fileName: file ? file.name : "",
     fileType: file ? file.type : ""
   };

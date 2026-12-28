@@ -409,6 +409,23 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="meetingDetailBackdrop" hidden>
+    <article class="meeting-detail-modal" role="dialog" aria-modal="true" aria-labelledby="meetingDetailTitle">
+      <div class="meeting-detail-modal-header">
+        <div>
+          <p class="eyebrow">Catatan rapat</p>
+          <h2 id="meetingDetailTitle"></h2>
+        </div>
+        <button type="button" class="close-btn" id="closeMeetingDetail" aria-label="Tutup">×</button>
+      </div>
+      <div class="meeting-detail-content" id="meetingDetailContent"></div>
+      <div class="meeting-detail-actions" id="meetingDetailActions">
+        <button type="button" class="secondary-btn" id="closeMeetingDetailButton">Tutup</button>
+        <button type="button" class="primary-btn" id="editMeetingButton" hidden>Edit Hasil Rapat</button>
+      </div>
+    </article>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
