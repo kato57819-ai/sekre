@@ -222,14 +222,10 @@ async function getAttachment(id) {
       const attachmentRef = firebase.firestore().collection("sekre_attachments").doc(String(id));
       const metadata = await attachmentRef.get();
       if (metadata.exists) {
-        const chunkSnapshot = await attachmentRef.collection("chunks").orderBy("ignored", "asc").get().catch(() => null);
-        let chunks = [];
-        if (chunkSnapshot) {
-          chunks = chunkSnapshot.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((doc) => doc.data().data);
-        } else {
-          const fallbackSnapshot = await attachmentRef.collection("chunks").get();
-          chunks = fallbackSnapshot.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((doc) => doc.data().data);
-        }
+        const fallbackSnapshot = await attachmentRef.collection("chunks").get();
+        const chunks = fallbackSnapshot.docs
+          .sort((a, b) => Number(a.id) - Number(b.id))
+          .map((doc) => doc.data().data);
         if (chunks.length) {
           const data = chunks.join("");
           const info = metadata.data();
