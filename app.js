@@ -152,7 +152,39 @@ function openFileDatabase() {
 
 async function saveAttachment(id, file) {
   if (!file) return;
+  if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+    if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+    if (firebase.storage) {
+      try {
+        const storageRef = firebase.storage().ref(`sekre-attachments/${id}/${file.name}`);
+        await storageRef.put(file, {
+          contentType: file.type || "application/octet-stream"
+        });
+        const item = [...documents, ...meetings].find((entry) => entry.id === id);
+        if (item) {
+          item.fileName = file.name;
+          item.fileType = file.type;
+          item.fileStorage = true;
+          delete item.fileData;
+        }
+        return;
+      } catch {
+        // Firebase Storage may not be initialized yet; use a small-file Firestore fallback.
+      }
+    }
+  }
   const data = await fileToBase64(file);
+  if (data.length > 700 * 1024) {
+    alert("Lampiran terlalu besar untuk penyimpanan lintas perangkat. Gunakan file di bawah 500 KB.");
+    return;
+  }
+  const item = [...documents, ...meetings].find((entry) => entry.id === id);
+  if (item) {
+    item.fileName = file.name;
+    item.fileType = file.type;
+    item.fileData = data;
+    item.fileStorage = false;
+  }
   await fetch(`/api/attachments/${encodeURIComponent(id)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -161,6 +193,28 @@ async function saveAttachment(id, file) {
 }
 
 async function getAttachment(id) {
+  const item = [...documents, ...meetings].find((entry) => entry.id === id);
+  if (item && item.fileData) {
+    return base64ToFile(item.fileData, item.fileName || "lampiran", item.fileType || "application/octet-stream");
+  }
+  if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+    if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+    if (firebase.storage) {
+      try {
+        const folder = firebase.storage().ref(`sekre-attachments/${id}`);
+        const result = await folder.listAll();
+        if (result.items.length) {
+          const metadata = await result.items[0].getMetadata();
+          const blob = await result.items[0].getBlob();
+          return new File([blob], metadata.name, {
+            type: metadata.contentType || "application/octet-stream"
+          });
+        }
+      } catch {
+        // Fall back to the local attachment endpoint for older entries.
+      }
+    }
+  }
   const response = await fetch(`/api/attachments/${encodeURIComponent(id)}`);
   if (!response.ok) return null;
   const attachment = await response.json();
@@ -168,6 +222,23 @@ async function getAttachment(id) {
 }
 
 async function deleteAttachment(id) {
+  const item = [...documents, ...meetings].find((entry) => entry.id === id);
+  if (item) {
+    delete item.fileData;
+    delete item.fileStorage;
+  }
+  if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+    if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+    if (firebase.storage) {
+      try {
+        const folder = firebase.storage().ref(`sekre-attachments/${id}`);
+        const result = await folder.listAll();
+        await Promise.all(result.items.map((item) => item.delete()));
+      } catch {
+        // Local fallback deletion is attempted below.
+      }
+    }
+  }
   await fetch(`/api/attachments/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
