@@ -794,6 +794,11 @@ function setupLogin() {
   const loginForm = document.getElementById("loginForm");
   const loginError = document.getElementById("loginError");
   const passwordInput = document.getElementById("loginPassword");
+  const sidebar = document.querySelector(".sidebar");
+  const closeSidebar = () => sidebar.classList.remove("open");
+  document.getElementById("mobileMenuButton").addEventListener("click", () => sidebar.classList.add("open"));
+  document.getElementById("sidebarClose").addEventListener("click", closeSidebar);
+  document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", closeSidebar));
   const applyRole = () => {
     document.body.classList.toggle("read-only", currentRole !== "admin");
     const openAddModal = document.getElementById("openAddModal");
@@ -869,17 +874,6 @@ function setupLogin() {
     sessionStorage.removeItem(LOGIN_SESSION_KEY);
     sessionStorage.removeItem("sekre_role");
     if (window.firebase && firebase.apps.length) await firebase.auth().signOut();
-    loginScreen.classList.remove("hidden");
-  });
-
-  document.getElementById("switchAccountButton").addEventListener("click", async () => {
-    sessionStorage.removeItem(LOGIN_SESSION_KEY);
-    sessionStorage.removeItem("sekre_role");
-    currentRole = "viewer";
-    applyRole();
-    if (window.firebase && firebase.apps.length) await firebase.auth().signOut();
-    document.getElementById("loginUsername").value = "";
-    document.getElementById("loginPassword").value = "";
     loginScreen.classList.remove("hidden");
   });
 }

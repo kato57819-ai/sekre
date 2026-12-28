@@ -18,7 +18,8 @@ body {
 }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
-.mobile-account-button { display: none; }
+.mobile-menu-button,
+.sidebar-close { display: none; }
 
 body.read-only .delete-btn,
 body.read-only .meeting-actions,
@@ -763,25 +764,52 @@ td {
   .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .sidebar { position: static; width: 100%; height: 68px; flex-direction: row; align-items: center; padding: 10px 14px; }
-  .brand { padding: 0; }.brand-mark { width: 36px; }.brand div:last-child, .profile { display: none; }
-  .nav { margin-left: auto; flex-direction: row; }.nav-item { width: 42px; height: 42px; padding: 0; }
-  .main { margin-left: 0; }.topbar { height: 82px; padding: 0 16px; }.topbar .primary-btn { font-size: 0; width: 42px; height: 42px; padding: 0; }
-  .mobile-account-button {
-    display: inline-flex;
+  .sidebar {
+    position: fixed;
+    width: 238px;
+    height: 100vh;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 24px 18px 20px;
+    transform: translateX(-100%);
+    transition: transform .22s ease;
+    z-index: 50;
+  }
+  .sidebar.open { transform: translateX(0); box-shadow: 16px 0 40px rgba(18,27,48,.24); }
+  .sidebar-close {
+    display: grid;
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 50%;
+    background: rgba(255,255,255,.06);
+    color: white;
+    font-size: 20px;
+  }
+  .brand { padding: 4px 8px 30px; }.brand div:last-child { display: block; }
+  .profile { display: flex; margin-top: auto; }
+  .nav { margin-left: 0; flex-direction: column; }.nav-item { width: 100%; height: auto; justify-content: flex-start; padding: 12px 13px; }
+  .nav-item span:last-child { display: inline; }
+  .main { margin-left: 0; }.topbar { height: 82px; padding: 0 16px; gap: 12px; }.topbar > div { margin-right: auto; }
+  .mobile-menu-button {
+    display: flex;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    margin-left: auto;
-    height: 42px;
+    gap: 5px;
     border: 1px solid var(--line);
     background: white;
-    color: var(--text);
     border-radius: 8px;
-    padding: 0 10px;
-    font-size: 11px;
-    font-weight: 700;
   }
-  .topbar .mobile-account-button + .primary-btn { margin-left: 8px; }
+  .mobile-menu-button span { width: 18px; height: 2px; background: var(--navy); border-radius: 2px; }
+  .topbar .primary-btn { font-size: 0; width: 42px; height: 42px; padding: 0; margin-left: 0; }
   .topbar .primary-btn::first-letter { font-size: 18px; }.page { padding: 16px; }
   .stats-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }.stat-card { min-height: 82px; padding: 14px; grid-template-columns: 42px 1fr; }.stat-card small { display: none; }
   .dashboard-grid { grid-template-columns: 1fr; }.document-row { grid-template-columns: 42px 1fr 80px; }.document-row .doc-date { display: none; }
