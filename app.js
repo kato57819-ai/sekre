@@ -473,22 +473,23 @@ function renderMeetings() {
     .filter((item) => `${item.title} ${item.location} ${item.participants} ${item.result}`.toLowerCase().includes(query))
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  document.getElementById("meetingList").innerHTML = filtered.length ? filtered.map((item) => {
+  document.getElementById("meetingList").innerHTML = filtered.length ? `<div class="chat-thread">${filtered.map((item) => {
     const date = new Date(`${item.date}T00:00:00`);
-    return `<div class="meeting-card">
-      <div class="meeting-date">
-        <div><small>${new Intl.DateTimeFormat("id-ID", { month: "short" }).format(date)}</small><strong>${date.getDate()}</strong></div>
-      </div>
-      <div class="meeting-content">
-        <strong>${escapeHtml(item.title)}</strong>
-        <div class="meeting-meta">${escapeHtml(item.location || "Lokasi belum diisi")} · ${escapeHtml(item.participants || "Peserta belum diisi")}</div>
-        ${item.discussion ? `<p class="meeting-result"><b>Pembahasan:</b> ${escapeHtml(item.discussion)}</p>` : ""}
-        <p class="meeting-result"><b>Hasil:</b> ${escapeHtml(item.result)}</p>
-        ${item.fileName ? `<button class="attachment-link" data-download-meeting="${item.id}" title="Unduh lampiran">▾ ${escapeHtml(item.fileName)}</button>` : ""}
-      </div>
-      <div class="meeting-actions"><button class="delete-btn" data-delete-meeting="${item.id}" title="Hapus">×</button></div>
-    </div>`;
-  }).join("") : `<div class="empty-state"><div>✓</div><strong>Belum ada hasil rapat</strong><span>Tambahkan hasil rapat pertama Anda.</span></div>`;
+    const dateLabel = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric" }).format(date);
+    return `
+      <div class="chat-date">${escapeHtml(dateLabel)}</div>
+      <div class="chat-bubble">
+        <div class="chat-bubble-header">
+          <strong>${escapeHtml(item.title)}</strong>
+          ${currentRole === "admin" ? `<button class="chat-delete" data-delete-meeting="${item.id}" title="Hapus catatan">×</button>` : ""}
+        </div>
+        ${item.discussion ? `<div class="chat-section"><span>Pembahasan</span><p>${escapeHtml(item.discussion)}</p></div>` : ""}
+        <div class="chat-section chat-result"><span>Keputusan / hasil</span><p>${escapeHtml(item.result)}</p></div>
+        <div class="chat-meta">${escapeHtml(item.location || "Lokasi belum diisi")} · ${escapeHtml(item.participants || "Peserta belum diisi")}</div>
+        ${item.fileName ? `<button class="chat-attachment" data-download-meeting="${item.id}">📎 ${escapeHtml(item.fileName)}</button>` : ""}
+        <div class="chat-time">${escapeHtml(item.timeLabel || "Catatan rapat")}</div>
+      </div>`;
+  }).join("")}</div>` : `<div class="empty-state"><div>✓</div><strong>Belum ada catatan rapat</strong><span>Tambahkan catatan rapat pertama Anda.</span></div>`;
 }
 
 document.querySelectorAll(".nav-item").forEach((item) => item.addEventListener("click", () => navigate(item.dataset.page)));
@@ -607,6 +608,7 @@ document.getElementById("meetingForm").addEventListener("submit", async (event) 
     participants: document.getElementById("meetingParticipants").value.trim(),
     discussion: document.getElementById("meetingDiscussion").value.trim(),
     result: document.getElementById("meetingResult").value.trim(),
+    timeLabel: new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date()),
     fileName: file ? file.name : "",
     fileType: file ? file.type : ""
   });
