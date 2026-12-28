@@ -178,16 +178,34 @@ async function saveAttachment(id, file) {
     }
   }
   const data = await fileToBase64(file);
-  if (data.length > 5 * 1024 * 1024) {
-    alert("Lampiran maksimal 5 MB.");
-    return;
-  }
   const item = [...documents, ...meetings].find((entry) => entry.id === id);
   if (item) {
     item.fileName = file.name;
     item.fileType = file.type;
-    item.fileData = data;
-    item.fileStorage = false;
+    item.fileRemote = true;
+  }
+  if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+    if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+    try {
+      const attachmentRef = firebase.firestore().collection("sekre_attachments").doc(String(id));
+      await attachmentRef.set({
+        name: file.name,
+        type: file.type || "application/octet-stream",
+        size: file.size,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      const chunks = [];
+      const chunkSize = 600000;
+      for (let offset = 0; offset < data.length; offset += chunkSize) {
+        chunks.push(data.slice(offset, offset + chunkSize));
+      }
+      await Promise.all(chunks.map((chunk, index) =>
+        attachmentRef.collection("chunks").doc(String(index)).set({ data: chunk })
+      ));
+      return;
+    } catch (error) {
+      console.warn("Lampiran Firestore gagal, mencoba penyimpanan lokal.", error);
+    }
   }
   await fetch(`/api/attachments/${encodeURIComponent(id)}`, {
     method: "POST",
@@ -198,8 +216,45 @@ async function saveAttachment(id, file) {
 
 async function getAttachment(id) {
   const item = [...documents, ...meetings].find((entry) => entry.id === id);
+  if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+    if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+    try {
+      const attachmentRef = firebase.firestore().collection("sekre_attachments").doc(String(id));
+      const metadata = await attachmentRef.get();
+      if (metadata.exists) {
+        const chunkSnapshot = await attachmentRef.collection("chunks").orderBy("ignored", "asc").get().catch(() => null);
+        let chunks = [];
+        if (chunkSnapshot) {
+          chunks = chunkSnapshot.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((doc) => doc.data().data);
+        } else {
+          const fallbackSnapshot = await attachmentRef.collection("chunks").get();
+          chunks = fallbackSnapshot.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((doc) => doc.data().data);
+        }
+        if (chunks.length) {
+          const data = chunks.join("");
+          const info = metadata.data();
+          return base64ToFile(data, info.name || item?.fileName || "lampiran", info.type || item?.fileType || "application/octet-stream");
+        }
+      }
+    } catch (error) {
+      console.warn("Lampiran Firestore tidak ditemukan.", error);
+    }
+  }
   if (item && item.fileData) {
     return base64ToFile(item.fileData, item.fileName || "lampiran", item.fileType || "application/octet-stream");
+  }
+  try {
+    const db = await openFileDatabase();
+    const record = await new Promise((resolve, reject) => {
+      const request = db.transaction(DB_STORE).objectStore(DB_STORE).get(String(id));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    if (record) {
+      return base64ToFile(record.data, record.name || item?.fileName || "lampiran", record.type || item?.fileType || "application/octet-stream");
+    }
+  } catch {
+    // Continue to server fallback.
   }
   if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
     if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
@@ -230,6 +285,17 @@ async function deleteAttachment(id) {
   if (item) {
     delete item.fileData;
     delete item.fileStorage;
+  }
+  if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
+    if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
+    try {
+      const attachmentRef = firebase.firestore().collection("sekre_attachments").doc(String(id));
+      const chunkSnapshot = await attachmentRef.collection("chunks").get();
+      await Promise.all(chunkSnapshot.docs.map((doc) => doc.ref.delete()));
+      await attachmentRef.delete();
+    } catch {
+      // Continue to fallback deletion.
+    }
   }
   if (window.firebase && window.SEKRE_FIREBASE_CONFIG) {
     if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
