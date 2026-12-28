@@ -368,6 +368,7 @@ function showCalendarDetails(dateValue) {
   const events = documents.filter((item) => item.type === "agenda" && item.date === dateValue);
   details.hidden = false;
   details.innerHTML = `
+    <div class="calendar-drag-handle" aria-hidden="true"></div>
     <div class="calendar-detail-header">
       <strong>${escapeHtml(dateLabel)}</strong>
       <button type="button" id="closeCalendarDetails" aria-label="Tutup">×</button>
@@ -748,11 +749,7 @@ document.getElementById("calendarGrid").addEventListener("click", (event) => {
   }
   const cell = event.target.closest(".calendar-cell");
   if (!cell) return;
-  if (currentRole === "admin") {
-    if (!agendaEvent) openModal(cell.dataset.date);
-  } else {
-    showCalendarDetails(cell.dataset.date);
-  }
+  showCalendarDetails(cell.dataset.date);
 });
 
 document.getElementById("calendarDayDetails").addEventListener("click", (event) => {
@@ -809,24 +806,24 @@ function setupLogin() {
     if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
     firebase.auth().onAuthStateChanged((user) => {
       if (user) {
-        localStorage.setItem(LOGIN_SESSION_KEY, "true");
+        sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
         currentRole = user.email === "kato57819@gmail.com"
           ? "admin"
           : "viewer";
-        localStorage.setItem("sekre_role", currentRole);
+        sessionStorage.setItem("sekre_role", currentRole);
         applyRole();
         loginScreen.classList.add("hidden");
         syncDatabase();
       } else {
-        localStorage.removeItem(LOGIN_SESSION_KEY);
-        localStorage.removeItem("sekre_role");
+        sessionStorage.removeItem(LOGIN_SESSION_KEY);
+        sessionStorage.removeItem("sekre_role");
         currentRole = "viewer";
         applyRole();
         loginScreen.classList.remove("hidden");
       }
     });
-  } else if (localStorage.getItem(LOGIN_SESSION_KEY) === "true") {
-    currentRole = localStorage.getItem("sekre_role") || "viewer";
+  } else if (sessionStorage.getItem(LOGIN_SESSION_KEY) === "true") {
+    currentRole = sessionStorage.getItem("sekre_role") || "viewer";
     applyRole();
     loginScreen.classList.add("hidden");
   } else {
@@ -846,9 +843,9 @@ function setupLogin() {
             : "kato57819+viewer@gmail.com";
           await firebase.auth().signInWithEmailAndPassword(email, password);
         }
-        localStorage.setItem(LOGIN_SESSION_KEY, "true");
+        sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
         currentRole = password === LOGIN_PASSWORD ? "admin" : "viewer";
-        localStorage.setItem("sekre_role", currentRole);
+        sessionStorage.setItem("sekre_role", currentRole);
         applyRole();
         loginError.hidden = true;
         loginScreen.classList.add("hidden");
@@ -869,8 +866,8 @@ function setupLogin() {
   });
 
   document.getElementById("logoutButton").addEventListener("click", async () => {
-    localStorage.removeItem(LOGIN_SESSION_KEY);
-    localStorage.removeItem("sekre_role");
+    sessionStorage.removeItem(LOGIN_SESSION_KEY);
+    sessionStorage.removeItem("sekre_role");
     if (window.firebase && firebase.apps.length) await firebase.auth().signOut();
     loginScreen.classList.remove("hidden");
   });
