@@ -809,22 +809,28 @@ function setupLogin() {
     if (!firebase.apps.length) firebase.initializeApp(window.SEKRE_FIREBASE_CONFIG);
     firebase.auth().onAuthStateChanged((user) => {
       if (user) {
-        sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
-        currentRole = sessionStorage.getItem("sekre_role") || "viewer";
+        localStorage.setItem(LOGIN_SESSION_KEY, "true");
+        currentRole = user.email === "kato57819@gmail.com"
+          ? "admin"
+          : "viewer";
+        localStorage.setItem("sekre_role", currentRole);
         applyRole();
         loginScreen.classList.add("hidden");
         syncDatabase();
       } else {
-        sessionStorage.removeItem(LOGIN_SESSION_KEY);
-        sessionStorage.removeItem("sekre_role");
+        localStorage.removeItem(LOGIN_SESSION_KEY);
+        localStorage.removeItem("sekre_role");
         currentRole = "viewer";
         applyRole();
         loginScreen.classList.remove("hidden");
       }
     });
-  } else if (sessionStorage.getItem(LOGIN_SESSION_KEY) === "true") {
+  } else if (localStorage.getItem(LOGIN_SESSION_KEY) === "true") {
+    currentRole = localStorage.getItem("sekre_role") || "viewer";
+    applyRole();
     loginScreen.classList.add("hidden");
   } else {
+    applyRole();
     loginScreen.classList.remove("hidden");
   }
 
@@ -840,9 +846,9 @@ function setupLogin() {
             : "kato57819+viewer@gmail.com";
           await firebase.auth().signInWithEmailAndPassword(email, password);
         }
-        sessionStorage.setItem(LOGIN_SESSION_KEY, "true");
+        localStorage.setItem(LOGIN_SESSION_KEY, "true");
         currentRole = password === LOGIN_PASSWORD ? "admin" : "viewer";
-        sessionStorage.setItem("sekre_role", currentRole);
+        localStorage.setItem("sekre_role", currentRole);
         applyRole();
         loginError.hidden = true;
         loginScreen.classList.add("hidden");
@@ -863,7 +869,8 @@ function setupLogin() {
   });
 
   document.getElementById("logoutButton").addEventListener("click", async () => {
-    sessionStorage.removeItem(LOGIN_SESSION_KEY);
+    localStorage.removeItem(LOGIN_SESSION_KEY);
+    localStorage.removeItem("sekre_role");
     if (window.firebase && firebase.apps.length) await firebase.auth().signOut();
     loginScreen.classList.remove("hidden");
   });
