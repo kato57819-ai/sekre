@@ -18,6 +18,7 @@ body {
 }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
+.mobile-account-button { display: none; }
 
 body.read-only .delete-btn,
 body.read-only .meeting-actions,
@@ -766,6 +767,21 @@ td {
   .brand { padding: 0; }.brand-mark { width: 36px; }.brand div:last-child, .profile { display: none; }
   .nav { margin-left: auto; flex-direction: row; }.nav-item { width: 42px; height: 42px; padding: 0; }
   .main { margin-left: 0; }.topbar { height: 82px; padding: 0 16px; }.topbar .primary-btn { font-size: 0; width: 42px; height: 42px; padding: 0; }
+  .mobile-account-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    height: 42px;
+    border: 1px solid var(--line);
+    background: white;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 0 10px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .topbar .mobile-account-button + .primary-btn { margin-left: 8px; }
   .topbar .primary-btn::first-letter { font-size: 18px; }.page { padding: 16px; }
   .stats-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }.stat-card { min-height: 82px; padding: 14px; grid-template-columns: 42px 1fr; }.stat-card small { display: none; }
   .dashboard-grid { grid-template-columns: 1fr; }.document-row { grid-template-columns: 42px 1fr 80px; }.document-row .doc-date { display: none; }

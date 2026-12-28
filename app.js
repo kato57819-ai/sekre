@@ -871,6 +871,17 @@ function setupLogin() {
     if (window.firebase && firebase.apps.length) await firebase.auth().signOut();
     loginScreen.classList.remove("hidden");
   });
+
+  document.getElementById("switchAccountButton").addEventListener("click", async () => {
+    sessionStorage.removeItem(LOGIN_SESSION_KEY);
+    sessionStorage.removeItem("sekre_role");
+    currentRole = "viewer";
+    applyRole();
+    if (window.firebase && firebase.apps.length) await firebase.auth().signOut();
+    document.getElementById("loginUsername").value = "";
+    document.getElementById("loginPassword").value = "";
+    loginScreen.classList.remove("hidden");
+  });
 }
 
 async function syncDatabase() {
