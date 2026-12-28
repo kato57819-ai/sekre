@@ -29,6 +29,7 @@ let activeLetterType = "masuk";
 let activeLetterCategory = "all";
 let meetings = loadMeetings();
 let editingAgendaId = null;
+let selectedCalendarDate = null;
 let activeTemplateCategory = "all";
 
 const letterTemplates = [
@@ -349,13 +350,42 @@ function renderCalendar() {
     const dateValue = toDateValue(date);
     const isToday = dateValue === toDateValue(today);
     const isMuted = date.getMonth() !== month;
-    const events = documents.filter((item) => item.date === dateValue).slice(0, 3);
-    html += `<div class="calendar-cell ${isMuted ? "muted" : ""} ${isToday ? "today" : ""}" data-date="${dateValue}">
+    const events = documents.filter((item) => item.type === "agenda" && item.date === dateValue).slice(0, 3);
+    html += `<div class="calendar-cell ${isMuted ? "muted" : ""} ${isToday ? "today" : ""} ${selectedCalendarDate === dateValue ? "selected" : ""}" data-date="${dateValue}">
       <div class="day-number">${date.getDate()}</div>
       ${events.map((item) => `<div class="calendar-event ${item.type}" data-agenda-id="${item.type === "agenda" ? item.id : ""}" title="${escapeHtml(item.title)}${item.time ? ` · ${escapeHtml(item.time)}` : ""}${item.sender ? ` · ${escapeHtml(item.sender)}` : ""}">${item.time ? `${escapeHtml(item.time)} ` : ""}${escapeHtml(item.title)}</div>`).join("")}
     </div>`;
   }
   document.getElementById("calendarGrid").innerHTML = html;
+  if (selectedCalendarDate) showCalendarDetails(selectedCalendarDate);
+}
+
+function showCalendarDetails(dateValue) {
+  selectedCalendarDate = dateValue;
+  const details = document.getElementById("calendarDayDetails");
+  const date = new Date(`${dateValue}T00:00:00`);
+  const dateLabel = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date);
+  const events = documents.filter((item) => item.type === "agenda" && item.date === dateValue);
+  details.hidden = false;
+  details.innerHTML = `
+    <div class="calendar-detail-header">
+      <strong>${escapeHtml(dateLabel)}</strong>
+      <button type="button" id="closeCalendarDetails" aria-label="Tutup">×</button>
+    </div>
+    ${events.length ? events.map((item) => `
+      <button type="button" class="calendar-detail-item" data-detail-agenda-id="${item.id}">
+        <strong>${escapeHtml(item.title)}</strong>
+        <span>${item.time ? `${escapeHtml(item.time)} · ` : ""}${escapeHtml(item.sender || "Lokasi belum diisi")}</span>
+        ${item.note ? `<span>${escapeHtml(item.note)}</span>` : ""}
+      </button>
+    `).join("") : `<div class="calendar-detail-empty">Tidak ada agenda pada tanggal ini.</div>`}
+  `;
+  document.querySelectorAll(".calendar-cell").forEach((cell) => cell.classList.toggle("selected", cell.dataset.date === dateValue));
+  document.getElementById("closeCalendarDetails").addEventListener("click", () => {
+    selectedCalendarDate = null;
+    details.hidden = true;
+    document.querySelectorAll(".calendar-cell").forEach((cell) => cell.classList.remove("selected"));
+  });
 }
 
 function escapeHtml(value) {
@@ -711,14 +741,25 @@ document.getElementById("documentTable").addEventListener("click", (event) => {
 });
 
 document.getElementById("calendarGrid").addEventListener("click", (event) => {
-  if (currentRole !== "admin") return;
   const agendaEvent = event.target.closest("[data-agenda-id]");
-  if (agendaEvent && agendaEvent.dataset.agendaId) {
+  if (agendaEvent && agendaEvent.dataset.agendaId && currentRole === "admin") {
     openAgendaEditor(Number(agendaEvent.dataset.agendaId));
     return;
   }
   const cell = event.target.closest(".calendar-cell");
-  if (cell) openModal(cell.dataset.date);
+  if (!cell) return;
+  if (currentRole === "admin") {
+    if (!agendaEvent) openModal(cell.dataset.date);
+  } else {
+    showCalendarDetails(cell.dataset.date);
+  }
+});
+
+document.getElementById("calendarDayDetails").addEventListener("click", (event) => {
+  const detailItem = event.target.closest("[data-detail-agenda-id]");
+  if (detailItem && currentRole === "admin") {
+    openAgendaEditor(Number(detailItem.dataset.detailAgendaId));
+  }
 });
 document.getElementById("prevMonth").addEventListener("click", () => {
   calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
