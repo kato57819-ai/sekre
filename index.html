@@ -243,10 +243,6 @@
           </div>
         </div>
         <div class="meeting-card-list" id="meetingList"></div>
-        <form class="meeting-chat-composer" id="quickMeetingForm" hidden>
-          <textarea id="quickMeetingNote" rows="2" placeholder="Tulis pembahasan atau hasil rapat..." required></textarea>
-          <button type="submit" class="primary-btn" aria-label="Kirim catatan">Kirim</button>
-        </form>
       </article>
     </section>
 
@@ -372,8 +368,16 @@
             <input id="meetingLocation" type="text" placeholder="Ruang rapat">
           </label>
           <label class="wide">
-            Peserta
-            <input id="meetingParticipants" type="text" placeholder="Nama atau divisi peserta">
+            <div class="attendance-heading">
+              <span>Absensi Peserta</span>
+              <button type="button" class="attendance-add-btn" id="addAttendanceButton">＋ Tambah Peserta</button>
+            </div>
+            <div class="attendance-list" id="meetingAttendanceList"></div>
+            <input id="meetingParticipants" type="hidden">
+          </label>
+          <label class="wide">
+            Notulen Rapat
+            <textarea id="meetingNotulen" rows="5" placeholder="Tulis catatan notulen rapat di sini..."></textarea>
           </label>
           <label class="wide">
             Pembahasan

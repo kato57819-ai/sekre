@@ -33,6 +33,7 @@ let editingMeetingId = null;
 let activeMeetingFilter = "Semua";
 let selectedCalendarDate = null;
 let activeTemplateCategory = "all";
+let meetingAttendance = [];
 
 const letterTemplates = [
   {
@@ -598,10 +599,26 @@ function openAgendaEditor(id) {
 function openMeetingModal() {
   document.getElementById("meetingForm").reset();
   editingMeetingId = null;
+  meetingAttendance = [];
+  renderMeetingAttendance();
+  document.getElementById("meetingNotulen").value = "";
   document.getElementById("meetingModalTitle").textContent = "Tambah Hasil Rapat";
   document.getElementById("meetingDate").value = toDateValue(today);
   document.getElementById("meetingModalBackdrop").hidden = false;
   document.getElementById("meetingTitle").focus();
+}
+
+function renderMeetingAttendance() {
+  const list = document.getElementById("meetingAttendanceList");
+  list.innerHTML = meetingAttendance.length ? meetingAttendance.map((person, index) => `
+    <div class="attendance-row">
+      <span class="attendance-number">${index + 1}</span>
+      <input type="text" class="attendance-name" value="${escapeHtml(person.name)}" placeholder="Nama peserta" data-attendance-index="${index}" data-attendance-field="name">
+      <input type="text" class="attendance-division" value="${escapeHtml(person.division)}" placeholder="Divisi / jabatan" data-attendance-index="${index}" data-attendance-field="division">
+      <button type="button" class="attendance-remove" data-remove-attendance="${index}" title="Hapus peserta">×</button>
+    </div>
+  `).join("") : `<div class="attendance-empty">Belum ada peserta absensi.</div>`;
+  document.getElementById("meetingParticipants").value = meetingAttendance.map((person) => person.name ? `${person.name}${person.division ? ` (${person.division})` : ""}` : "").filter(Boolean).join(", ");
 }
 
 function openMeetingDetail(id) {
@@ -613,8 +630,16 @@ function openMeetingDetail(id) {
   document.getElementById("meetingDate").value = item.date || toDateValue(today);
   document.getElementById("meetingLocation").value = item.location || "";
   document.getElementById("meetingParticipants").value = item.participants || "";
+  meetingAttendance = Array.isArray(item.attendance)
+    ? item.attendance.map((person) => ({ name: person.name || "", division: person.division || "" }))
+    : (item.participants || "").split(",").filter(Boolean).map((text) => {
+        const match = text.trim().match(/^(.+?)\s*\((.+)\)$/);
+        return match ? { name: match[1], division: match[2] } : { name: text.trim(), division: "" };
+      });
+  renderMeetingAttendance();
   document.getElementById("meetingDiscussion").value = item.discussion || "";
   document.getElementById("meetingResult").value = item.result || "";
+  document.getElementById("meetingNotulen").value = item.notulen || "";
   document.getElementById("meetingStatus").value = meetingStatus(item);
   document.getElementById("meetingModalBackdrop").hidden = false;
 }
@@ -646,6 +671,7 @@ function renderMeetings() {
     const dateLabel = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric" }).format(date);
     const status = meetingStatus(item);
     const statusClass = status === "Selesai" ? "finished" : status === "Proses" ? "process" : "pending";
+    const attendanceCount = Array.isArray(item.attendance) ? item.attendance.length : 0;
     return `
       <article class="meeting-result-card">
         <div class="meeting-result-card-header">
@@ -653,9 +679,9 @@ function renderMeetings() {
           <span class="meeting-status ${statusClass}">${escapeHtml(status)}</span>
         </div>
         <div class="meeting-result-date">${escapeHtml(dateLabel)} · ${escapeHtml(item.timeLabel || "Waktu belum diisi")}</div>
-        <p>${escapeHtml(item.discussion || item.result || "Belum ada ringkasan pembahasan.")}</p>
+        <p>${escapeHtml(item.notulen || item.discussion || item.result || "Belum ada ringkasan pembahasan.")}</p>
         <div class="meeting-result-footer">
-          <span>${escapeHtml(item.location || "Lokasi belum diisi")}</span>
+          <span>${escapeHtml(item.location || "Lokasi belum diisi")} · ${attendanceCount} hadir</span>
           <button type="button" class="meeting-detail-button" data-detail-meeting="${item.id}">Lihat Detail <b>→</b></button>
         </div>
       </article>`;
@@ -790,7 +816,12 @@ document.getElementById("meetingForm").addEventListener("submit", async (event) 
     date: document.getElementById("meetingDate").value,
     location: document.getElementById("meetingLocation").value.trim(),
     participants: document.getElementById("meetingParticipants").value.trim(),
+    attendance: meetingAttendance.filter((person) => person.name.trim()).map((person) => ({
+      name: person.name.trim(),
+      division: person.division.trim()
+    })),
     discussion: document.getElementById("meetingDiscussion").value.trim(),
+    notulen: document.getElementById("meetingNotulen").value.trim(),
     result: document.getElementById("meetingResult").value.trim(),
     status: document.getElementById("meetingStatus").value,
     timeLabel: new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date()),
@@ -813,32 +844,6 @@ document.getElementById("meetingForm").addEventListener("submit", async (event) 
   saveMeetings();
   closeMeetingModal();
   renderMeetings();
-});
-
-document.getElementById("quickMeetingForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (currentRole !== "admin") return;
-  const noteInput = document.getElementById("quickMeetingNote");
-  const note = noteInput.value.trim();
-  if (!note) return;
-  const now = new Date();
-  meetings.push({
-    id: Date.now(),
-    title: "Catatan Rapat",
-    date: toDateValue(now),
-    location: "",
-    participants: "",
-    discussion: note,
-    result: "",
-    status: "Tindak Lanjut",
-    timeLabel: new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(now),
-    fileName: "",
-    fileType: ""
-  });
-  saveMeetings();
-  noteInput.value = "";
-  renderMeetings();
-  document.getElementById("meetingList").scrollTop = document.getElementById("meetingList").scrollHeight;
 });
 
 document.getElementById("meetingList").addEventListener("click", (event) => {
@@ -873,6 +878,28 @@ document.getElementById("meetingList").addEventListener("click", (event) => {
     saveMeetings();
     renderMeetings();
   }
+});
+
+document.getElementById("addAttendanceButton").addEventListener("click", () => {
+  meetingAttendance.push({ name: "", division: "" });
+  renderMeetingAttendance();
+  const inputs = document.querySelectorAll(".attendance-name");
+  inputs[inputs.length - 1]?.focus();
+});
+
+document.getElementById("meetingAttendanceList").addEventListener("input", (event) => {
+  const field = event.target.dataset.attendanceField;
+  const index = Number(event.target.dataset.attendanceIndex);
+  if (!field || Number.isNaN(index) || !meetingAttendance[index]) return;
+  meetingAttendance[index][field] = event.target.value;
+  document.getElementById("meetingParticipants").value = meetingAttendance.map((person) => person.name ? `${person.name}${person.division ? ` (${person.division})` : ""}` : "").filter(Boolean).join(", ");
+});
+
+document.getElementById("meetingAttendanceList").addEventListener("click", (event) => {
+  const removeButton = event.target.closest("[data-remove-attendance]");
+  if (!removeButton) return;
+  meetingAttendance.splice(Number(removeButton.dataset.removeAttendance), 1);
+  renderMeetingAttendance();
 });
 
 document.getElementById("documentForm").addEventListener("submit", async (event) => {
@@ -1033,8 +1060,6 @@ function setupLogin() {
     document.body.classList.toggle("read-only", currentRole !== "admin");
     const openAddModal = document.getElementById("openAddModal");
     if (openAddModal) openAddModal.hidden = currentRole !== "admin";
-    const quickForm = document.getElementById("quickMeetingForm");
-    if (quickForm) quickForm.hidden = currentRole !== "admin";
     const profileRole = document.querySelector(".profile span");
     if (profileRole) profileRole.textContent = currentRole === "admin" ? "Administrator" : "Mode lihat saja";
   };
