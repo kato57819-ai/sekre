@@ -46,9 +46,9 @@ const letterTemplates = [
   {
     id: "umkm",
     category: "umkm",
-    title: "Undangan UMKM",
-    description: "Template undangan untuk pelaku UMKM dalam kegiatan organisasi.",
-    content: `Kepada Yth.\\n[Pimpinan/Pelaku UMKM]\\nDi [Tempat]\\n\\nDengan hormat, kami mengundang Bapak/Ibu untuk menghadiri kegiatan [Nama Kegiatan] pada [Tanggal], pukul [Waktu], bertempat di [Tempat].`
+    title: "Undangan UKM",
+    description: "Template undangan untuk pelaku UKM dalam kegiatan organisasi.",
+    content: `Kepada Yth.\\n[Pimpinan/Pelaku UKM]\\nDi [Tempat]\\n\\nDengan hormat, kami mengundang Bapak/Ibu untuk menghadiri kegiatan [Nama Kegiatan] pada [Tanggal], pukul [Waktu], bertempat di [Tempat].`
   },
   {
     id: "undangan",
@@ -337,7 +337,7 @@ function typeLabel(type) {
 
 function outgoingCategoryLabel(category) {
   return category === "pemateri" ? "Undangan Pemateri" :
-    category === "umkm" ? "Undangan UMKM" : "Surat Keluar Umum";
+    category === "umkm" ? "Undangan UKM" : "Surat Keluar Umum";
 }
 
 function statusClass(status) {
