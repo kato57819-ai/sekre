@@ -255,9 +255,40 @@
           <button class="letter-tab" type="button" data-template-category="umum">Surat Umum</button>
         </div>
       </div>
+      <button type="button" class="primary-btn template-add-button" id="addTemplateButton" hidden>＋ Tambah Template</button>
       <div class="template-grid" id="templateGrid"></div>
     </section>
   </main>
+
+  <div class="modal-backdrop" id="templateModalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="templateModalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">Template surat</p>
+          <h2 id="templateModalTitle">Tambah Template Surat</h2>
+        </div>
+        <button type="button" class="close-btn" id="closeTemplateModal" aria-label="Tutup">×</button>
+      </div>
+      <form id="templateForm">
+        <div class="form-grid">
+          <label class="wide">Nama Template <input id="templateTitle" required placeholder="Contoh: Surat Peminjaman Ruangan"></label>
+          <label> <span>Kategori</span>
+            <select id="templateCategory">
+              <option value="umum">Surat Umum</option>
+              <option value="pemateri">Undangan Pemateri</option>
+              <option value="umkm">Undangan UKM</option>
+            </select>
+          </label>
+          <label class="wide">Deskripsi <input id="templateDescription" placeholder="Kegunaan template"></label>
+          <label class="wide">Isi Template <textarea id="templateContent" rows="7" required placeholder="Tulis isi surat. Gunakan [Teks] untuk bagian yang akan diganti."></textarea></label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" id="cancelTemplateModal">Batal</button>
+          <button type="submit" class="primary-btn">Simpan Template</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <div class="modal-backdrop" id="modalBackdrop" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">

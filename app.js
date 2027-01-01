@@ -34,6 +34,7 @@ let activeMeetingFilter = "Semua";
 let selectedCalendarDate = null;
 let activeTemplateCategory = "all";
 let meetingAttendance = [];
+let customTemplates = [];
 
 const letterTemplates = [
   {
@@ -137,6 +138,7 @@ async function saveCloudData() {
   await firebase.firestore().collection("sekre").doc("shared").set({
     documents,
     meetings,
+    templates: customTemplates,
     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
   }, { merge: true });
 }
@@ -345,7 +347,8 @@ function statusClass(status) {
 }
 
 function renderTemplates() {
-  const filtered = letterTemplates.filter((template) =>
+  const templates = [...letterTemplates, ...customTemplates];
+  const filtered = templates.filter((template) =>
     activeTemplateCategory === "all" || template.category === activeTemplateCategory
   );
   document.getElementById("templateGrid").innerHTML = filtered.map((template) => `
@@ -356,13 +359,14 @@ function renderTemplates() {
       <div class="template-actions">
         <button type="button" class="secondary-btn" data-copy-template="${template.id}">Salin Teks</button>
         <button type="button" class="primary-btn" data-download-template="${template.id}">Unduh .doc</button>
+        ${template.custom && currentRole === "admin" ? `<button type="button" class="danger-btn" data-delete-template="${template.id}">Hapus</button>` : ""}
       </div>
     </article>
   `).join("");
 }
 
 function getTemplate(id) {
-  return letterTemplates.find((template) => template.id === id);
+  return [...letterTemplates, ...customTemplates].find((template) => String(template.id) === String(id));
 }
 
 function navigate(page) {
@@ -753,6 +757,15 @@ document.querySelectorAll("[data-template-category]").forEach((tab) => {
 document.getElementById("templateGrid").addEventListener("click", async (event) => {
   const copyButton = event.target.closest("[data-copy-template]");
   const downloadButton = event.target.closest("[data-download-template]");
+  const deleteButton = event.target.closest("[data-delete-template]");
+  if (deleteButton) {
+    if (currentRole !== "admin") return;
+    if (!confirm("Hapus template ini?")) return;
+    customTemplates = customTemplates.filter((template) => String(template.id) !== deleteButton.dataset.deleteTemplate);
+    saveCloudData();
+    renderTemplates();
+    return;
+  }
   if (!copyButton && !downloadButton) return;
 
   const id = copyButton ? copyButton.dataset.copyTemplate : downloadButton.dataset.downloadTemplate;
@@ -779,6 +792,34 @@ document.getElementById("templateGrid").addEventListener("click", async (event) 
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+});
+
+const templateModal = document.getElementById("templateModalBackdrop");
+document.getElementById("addTemplateButton").addEventListener("click", () => {
+  if (currentRole !== "admin") return;
+  document.getElementById("templateForm").reset();
+  templateModal.hidden = false;
+});
+const closeTemplateModal = () => { templateModal.hidden = true; };
+document.getElementById("closeTemplateModal").addEventListener("click", closeTemplateModal);
+document.getElementById("cancelTemplateModal").addEventListener("click", closeTemplateModal);
+templateModal.addEventListener("click", (event) => {
+  if (event.target.id === "templateModalBackdrop") closeTemplateModal();
+});
+document.getElementById("templateForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (currentRole !== "admin") return;
+  customTemplates.push({
+    id: `custom-${Date.now()}`,
+    category: document.getElementById("templateCategory").value,
+    title: document.getElementById("templateTitle").value.trim(),
+    description: document.getElementById("templateDescription").value.trim() || "Template surat buatan admin.",
+    content: document.getElementById("templateContent").value.trim(),
+    custom: true
+  });
+  await saveCloudData();
+  closeTemplateModal();
+  renderTemplates();
 });
 document.getElementById("openAddModal").addEventListener("click", () => {
   if (currentRole !== "admin") return;
@@ -1121,6 +1162,8 @@ function setupLogin() {
     document.body.classList.toggle("read-only", currentRole !== "admin");
     const openAddModal = document.getElementById("openAddModal");
     if (openAddModal) openAddModal.hidden = currentRole !== "admin";
+    const addTemplateButton = document.getElementById("addTemplateButton");
+    if (addTemplateButton) addTemplateButton.hidden = currentRole !== "admin";
     const profileRole = document.querySelector(".profile span");
     if (profileRole) profileRole.textContent = currentRole === "admin" ? "Administrator" : "Mode lihat saja";
   };
@@ -1206,6 +1249,7 @@ async function syncDatabase() {
         const data = snapshot.data();
         documents = Array.isArray(data.documents) ? data.documents : seedDocuments;
         meetings = Array.isArray(data.meetings) ? data.meetings : [];
+        customTemplates = Array.isArray(data.templates) ? data.templates : [];
         localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
         localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
         renderAll();
@@ -1215,6 +1259,7 @@ async function syncDatabase() {
         const remoteData = remoteSnapshot.data();
         documents = Array.isArray(remoteData.documents) ? remoteData.documents : documents;
         meetings = Array.isArray(remoteData.meetings) ? remoteData.meetings : meetings;
+        customTemplates = Array.isArray(remoteData.templates) ? remoteData.templates : customTemplates;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
         localStorage.setItem(MEETING_KEY, JSON.stringify(meetings));
         renderAll();

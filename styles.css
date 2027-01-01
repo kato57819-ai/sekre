@@ -1090,6 +1090,11 @@ td {
   font-size: 11px;
   font-weight: 700;
 }
+.template-add-button {
+  display: block;
+  margin: 0 34px 18px auto;
+}
+.template-add-button[hidden] { display: none; }
 
 @media (max-width: 980px) {
   .sidebar { width: 76px; padding-inline: 10px; }
@@ -1102,6 +1107,7 @@ td {
   .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
+  .template-add-button { margin: 0 16px 14px auto; }
   .attendance-row { grid-template-columns: 26px 1fr 32px; }
   .attendance-row .attendance-division { grid-column: 2 / 3; }
   .attendance-remove { grid-column: 3; grid-row: 1 / 3; }
@@ -1113,10 +1119,10 @@ td {
   .meeting-filter-tabs { gap: 14px; overflow-x: auto; }
   .meeting-result-card { padding: 14px; }
   .calendar-panel { display: flex; flex-direction: column; }
-  .calendar-day-details { order: 1; margin: 0 0 12px; max-height: 34vh; }
-  .calendar-toolbar { order: 2; }
-  .weekday-row { order: 3; }
-  .calendar-grid { order: 4; }
+  .calendar-day-details { order: 5; margin: 12px 0 0; max-height: 34vh; }
+  .calendar-toolbar { order: 1; }
+  .weekday-row { order: 2; }
+  .calendar-grid { order: 3; }
   .meeting-chat-composer { position: sticky; bottom: 8px; z-index: 6; }
   .sidebar {
     position: fixed;
