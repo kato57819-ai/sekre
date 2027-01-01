@@ -382,7 +382,7 @@ function navigate(page) {
     page === "calendar" ? "＋ Tambah Agenda" :
     page === "meetings" ? "＋ Tambah Hasil Rapat" :
     page === "templates" ? "Template Surat" : "＋ Tambah Dokumen";
-  document.getElementById("openAddModal").hidden = page === "templates";
+  document.getElementById("openAddModal").hidden = page === "dashboard" || page === "templates";
   if (page === "calendar") renderCalendar();
   if (page === "letters") renderTable();
   if (page === "meetings") renderMeetings();
@@ -1161,7 +1161,7 @@ function setupLogin() {
   const applyRole = () => {
     document.body.classList.toggle("read-only", currentRole !== "admin");
     const openAddModal = document.getElementById("openAddModal");
-    if (openAddModal) openAddModal.hidden = currentRole !== "admin";
+    if (openAddModal) openAddModal.hidden = currentRole !== "admin" || document.getElementById("dashboardPage").classList.contains("active");
     const addTemplateButton = document.getElementById("addTemplateButton");
     if (addTemplateButton) addTemplateButton.hidden = currentRole !== "admin";
     const profileRole = document.querySelector(".profile span");

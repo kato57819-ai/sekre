@@ -86,11 +86,16 @@
         <p class="eyebrow">Sekretariat Umum</p>
         <h1 id="pageTitle">Beranda</h1>
       </div>
-      <button class="primary-btn" id="openAddModal">＋ Tambah Dokumen</button>
+      <button class="primary-btn" id="openAddModal" hidden>＋ Tambah Dokumen</button>
     </header>
 
     <section class="page active" id="dashboardPage">
       <div class="stats-grid">
+        <article class="stat-card">
+          <div class="stat-icon orange">□</div>
+          <div><span>Agenda Bulan Ini</span><strong id="agendaCount">0</strong></div>
+          <small>Kegiatan terjadwal</small>
+        </article>
         <article class="stat-card">
           <div class="stat-icon blue">↓</div>
           <div><span>Surat Masuk</span><strong id="incomingCount">0</strong></div>
@@ -100,11 +105,6 @@
           <div class="stat-icon purple">↑</div>
           <div><span>Surat Keluar</span><strong id="outgoingCount">0</strong></div>
           <small>Bulan ini</small>
-        </article>
-        <article class="stat-card">
-          <div class="stat-icon orange">□</div>
-          <div><span>Agenda Bulan Ini</span><strong id="agendaCount">0</strong></div>
-          <small>Kegiatan terjadwal</small>
         </article>
         <article class="stat-card">
           <div class="stat-icon green">✓</div>

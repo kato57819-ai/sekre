@@ -19,6 +19,28 @@ body {
     url("WhatsApp Image 2026-12-28 at 20.30.19.jpeg") center 42% / cover fixed no-repeat;
   min-height: 100vh;
 }
+#dashboardPage,
+#lettersPage,
+#calendarPage,
+#meetingsPage,
+#templatesPage {
+  background:
+    linear-gradient(135deg, rgba(248,248,248,.90), rgba(255,255,255,.94)),
+    url("WhatsApp Image 2026-12-28 at 20.30.19.jpeg") center 42% / cover fixed no-repeat;
+  background-attachment: fixed;
+}
+#dashboardPage::before,
+#lettersPage::before,
+#calendarPage::before,
+#meetingsPage::before,
+#templatesPage::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(255,255,255,.12);
+  z-index: -1;
+}
 body::before {
   content: "";
   position: fixed;
@@ -105,10 +127,17 @@ h2 { font-size: 17px; }
 }
 .page { display: none; padding: 26px 34px 40px; }
 .page.active { display: block; }
+#dashboardPage,
+#lettersPage,
+#calendarPage,
+#meetingsPage,
+#templatesPage {
+  min-height: calc(100vh - 92px);
+}
 
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; margin-bottom: 18px; }
 .stat-card {
-  background: white; border: 1px solid var(--line); border-radius: 11px;
+  background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 11px;
   min-height: 112px; padding: 20px; display: grid;
   grid-template-columns: 48px 1fr auto; align-items: center; gap: 12px;
 }
@@ -691,6 +720,7 @@ body {
 .panel {
   border: 1px solid #e8edf5;
   box-shadow: 0 14px 38px rgba(39,57,87,.09);
+  background: rgba(255,255,255,.94);
   backdrop-filter: blur(8px);
 }
 
