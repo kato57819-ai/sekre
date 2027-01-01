@@ -25,7 +25,7 @@ body {
 #meetingsPage,
 #templatesPage {
   background:
-    linear-gradient(135deg, rgba(248,248,248,.90), rgba(255,255,255,.94)),
+    linear-gradient(135deg, rgba(248,248,248,.42), rgba(255,255,255,.58)),
     url("WhatsApp Image 2026-12-28 at 20.30.19.jpeg") center 42% / cover fixed no-repeat;
   background-attachment: fixed;
 }
@@ -38,7 +38,7 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: rgba(255,255,255,.12);
+  background: rgba(255,255,255,.04);
   z-index: -1;
 }
 body::before {
@@ -720,8 +720,25 @@ body {
 .panel {
   border: 1px solid #e8edf5;
   box-shadow: 0 14px 38px rgba(39,57,87,.09);
-  background: rgba(255,255,255,.94);
+  background: rgba(255,255,255,.76);
   backdrop-filter: blur(8px);
+}
+
+#dashboardPage .panel,
+#dashboardPage .stat-card {
+  background: rgba(255,255,255,.72);
+  border-color: rgba(255,255,255,.72);
+  box-shadow: 0 16px 42px rgba(20,20,20,.12);
+  backdrop-filter: blur(10px);
+}
+
+#dashboardPage .panel-header {
+  background: rgba(255,255,255,.40);
+}
+
+#dashboardPage .document-row,
+#dashboardPage .agenda-list {
+  background: rgba(255,255,255,.08);
 }
 
 .stat-card {
