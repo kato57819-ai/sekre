@@ -153,9 +153,9 @@ h2 { font-size: 17px; }
 .stat-card strong { font-size: 27px; display: block; margin-top: 4px; }
 .stat-card small { color: var(--muted); align-self: end; padding-bottom: 7px; }
 
-.dashboard-grid { display: grid; grid-template-columns: minmax(260px, .75fr) minmax(0, 2.25fr); gap: 18px; }
+.dashboard-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
 .dashboard-grid > .agenda-panel { grid-column: 1; grid-row: 1; }
-.dashboard-grid > .letter-dashboard-grid { grid-column: 2; grid-row: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dashboard-grid > .letter-dashboard-grid { grid-column: 1; grid-row: 2; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .letter-dashboard-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .letter-dashboard-grid .recent-panel { min-width: 0; }
 .split-document-list { min-height: 315px; }

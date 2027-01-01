@@ -390,9 +390,12 @@ function navigate(page) {
 }
 
 function renderDashboard() {
+  const upcomingAgenda = [...documents]
+    .filter((item) => item.type === "agenda" && item.date >= toDateValue(today));
+
   document.getElementById("incomingCount").textContent = String(documents.filter((item) => item.type === "masuk").length);
   document.getElementById("outgoingCount").textContent = String(documents.filter((item) => item.type === "keluar").length);
-  document.getElementById("agendaCount").textContent = String(documents.filter((item) => item.type === "agenda").length);
+  document.getElementById("agendaCount").textContent = String(upcomingAgenda.length);
   document.getElementById("meetingCount").textContent = String(meetings.length);
 
   const renderRecentLetters = (type, elementId) => {
