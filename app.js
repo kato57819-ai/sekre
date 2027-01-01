@@ -390,20 +390,10 @@ function navigate(page) {
 }
 
 function renderDashboard() {
-  const thisMonth = today.getMonth();
-  const thisYear = today.getFullYear();
-  const monthly = documents.filter((item) => {
-    const date = new Date(`${item.date}T00:00:00`);
-    return date.getMonth() === thisMonth && date.getFullYear() === thisYear;
-  });
-
-  document.getElementById("incomingCount").textContent = monthly.filter((item) => item.type === "masuk").length;
-  document.getElementById("outgoingCount").textContent = monthly.filter((item) => item.type === "keluar").length;
-  document.getElementById("agendaCount").textContent = monthly.filter((item) => item.type === "agenda").length;
-  document.getElementById("meetingCount").textContent = meetings.filter((item) => {
-    const date = new Date(`${item.date}T00:00:00`);
-    return date.getMonth() === thisMonth && date.getFullYear() === thisYear;
-  }).length;
+  document.getElementById("incomingCount").textContent = String(documents.filter((item) => item.type === "masuk").length);
+  document.getElementById("outgoingCount").textContent = String(documents.filter((item) => item.type === "keluar").length);
+  document.getElementById("agendaCount").textContent = String(documents.filter((item) => item.type === "agenda").length);
+  document.getElementById("meetingCount").textContent = String(meetings.length);
 
   const renderRecentLetters = (type, elementId) => {
     const sorted = [...documents]
