@@ -424,6 +424,20 @@ function renderDashboard() {
   renderRecentLetters("masuk", "recentIncoming");
   renderRecentLetters("keluar", "recentOutgoing");
 
+  const recentMeetings = [...meetings]
+    .sort((a, b) => Number(b.createdAt || b.id || 0) - Number(a.createdAt || a.id || 0))
+    .slice(0, 5);
+  document.getElementById("recentMeetings").innerHTML = recentMeetings.length ? recentMeetings.map((item) => `
+    <div class="document-row">
+      <div class="doc-icon">✓</div>
+      <div class="doc-info">
+        <strong>${escapeHtml(item.title)}</strong>
+        <span>${escapeHtml(item.location || "Lokasi belum diisi")}</span>
+      </div>
+      <span class="status ${meetingStatus(item) === "Selesai" ? "selesai" : "diproses"}">${escapeHtml(meetingStatus(item))}</span>
+    </div>
+  `).join("") : `<div class="empty-state"><strong>Belum ada hasil rapat</strong><span>Belum ada dokumentasi rapat.</span></div>`;
+
   const upcoming = [...documents]
     .filter((item) => item.date >= toDateValue(today) && item.type === "agenda")
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""))
@@ -652,6 +666,8 @@ function openMeetingDetail(id) {
   `;
   document.getElementById("editMeetingButton").hidden = currentRole !== "admin";
   document.getElementById("editMeetingButton").dataset.editMeeting = String(id);
+  document.getElementById("deleteMeetingDetailButton").hidden = currentRole !== "admin";
+  document.getElementById("deleteMeetingDetailButton").dataset.deleteMeeting = String(id);
   document.getElementById("meetingDetailBackdrop").hidden = false;
 }
 
@@ -903,6 +919,16 @@ document.getElementById("editMeetingButton").addEventListener("click", () => {
   const id = Number(document.getElementById("editMeetingButton").dataset.editMeeting);
   closeMeetingDetail();
   openMeetingDetailForEdit(id);
+});
+document.getElementById("deleteMeetingDetailButton").addEventListener("click", async () => {
+  if (currentRole !== "admin") return;
+  const id = Number(document.getElementById("deleteMeetingDetailButton").dataset.deleteMeeting);
+  if (!confirm("Hapus hasil rapat ini?")) return;
+  await deleteAttachment(id);
+  meetings = meetings.filter((item) => item.id !== id);
+  saveMeetings();
+  closeMeetingDetail();
+  renderAll();
 });
 
 document.getElementById("meetingForm").addEventListener("submit", async (event) => {
